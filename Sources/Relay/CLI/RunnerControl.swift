@@ -224,11 +224,12 @@ enum RunnerControl {
     }
 
     let code = RunnerExitCode(status: response.status)
+    let errorCode = code == .success ? nil : RunnerErrorCode.parse(body: response.body)
     if capture != nil, code == .success, !((try? JSONSerialization.jsonObject(with: response.body)) is [String: Any]) {
       CLIOutput.writeLine(withConsole(CLIOutput.failureBody(.runnerBadResponse, "the runner returned a non-object launch response")), to: failureOutput)
       return RunnerExitCode.runnerError.rawValue
     }
-    if resolved.scrollOptions != nil {
+    if resolved.scrollOptions != nil, errorCode != .unsupportedOnPlatform {
       let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any]
       let message = (object?["error"] as? String ?? "").lowercased()
       let rejected = response.status == 400 && message.contains("scroll")
@@ -262,7 +263,7 @@ enum RunnerControl {
     }
     guard code == .success else {
       CLIOutput.writeLine(withConsole(failureBody(of: response)), to: failureOutput)
-      if let hint = hint(for: code, errorCode: RunnerErrorCode.parse(body: response.body), infoURL: infoURL) {
+      if let hint = hint(for: code, errorCode: errorCode, infoURL: infoURL) {
         CLIOutput.note(hint)
       }
       return code.rawValue
@@ -438,7 +439,8 @@ enum RunnerControl {
   static func hint(for code: RunnerExitCode, errorCode: RunnerErrorCode? = nil, infoURL: URL) -> String? {
     switch errorCode {
     case .noKeyboardFocus:
-      return "tap the text field first (relay tap --id …), then send it again"
+      return "on iOS, tap the text field first (relay tap --id …). On tvOS, focus the text field and open the keyboard "
+        + "with relay button select. Then send it again"
     case .typingFailed:
       return "some of the text may have been typed: check the field's value with relay find, clear it if needed, "
         + "then send it again"

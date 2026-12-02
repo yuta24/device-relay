@@ -206,7 +206,7 @@ struct RunnerBuildPlanTests {
     #expect(plist["RelayRunnerSourceHash"] == "$(\(RunnerBuildVersion.sourceHashSetting))")
     #expect(plist["RelayRunnerVersion"] == "$(\(RunnerBuildVersion.versionSetting))")
     let pbxproj = try String(contentsOf: root.appendingPathComponent("Runner/RelayRunner.xcodeproj/project.pbxproj"), encoding: .utf8)
-    #expect(pbxproj.components(separatedBy: "INFOPLIST_FILE = RelayRunnerUITests/Info.plist;").count == 3)
+    #expect(pbxproj.components(separatedBy: "INFOPLIST_FILE = RelayRunnerUITests/Info.plist;").count == 5)
   }
 }
 

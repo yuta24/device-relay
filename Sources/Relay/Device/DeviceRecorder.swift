@@ -37,6 +37,7 @@ enum DeviceCapture {
 
   /// Why the device cannot be recorded as devicectl sees it, if it cannot: it must be connected, with USB.
   static func connectionProblem(_ device: Device) -> String? {
+    if let reason = device.unsupportedReason { return reason }
     let what = "\(device.name) (\(device.udid))"
     guard device.isAvailable else {
       return "the device \(what) is not connected (\(device.state)); recording a device needs it connected with a USB cable and unlocked"

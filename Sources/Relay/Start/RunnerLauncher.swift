@@ -47,17 +47,17 @@ struct LivenessMonitor {
 /// Sendable, checked by the compiler: everything that changes after `init` is in `state`. The pipe's handler
 /// and the signal handlers run on other threads than `run()`.
 final class RunnerLauncher: Sendable {
-  static let scheme = "RelayRunner"
   static let readyMarker = "RELAY_RUNNER_READY"
 
   private let options: StartOptions
   private let udid: String
   private let isSimulator: Bool
+  private let buildTarget: RunnerBuildTarget
   /// Saved in runner.json for `relay status`.
   private let deviceName: String?
   /// The runner root (see `RunnerProject`).
   private let rootURL: URL
-  /// `DerivedData-sim` / `DerivedData-device` go here (`RunnerProject.buildDirectory`).
+  /// The per-platform DerivedData directories go here (`RunnerProject.buildDirectory`).
   private let buildURL: URL
   /// `~/.relay`: logs and runner.json. Nothing goes to the current directory, which is usually the
   /// app's repository.
@@ -94,12 +94,14 @@ final class RunnerLauncher: Sendable {
     rootURL: URL,
     buildURL: URL,
     deviceName: String? = nil,
+    platform: Device.Platform = .iOS,
     stateURL: URL = RunnerLocator.userURL().deletingLastPathComponent(),
     userInfoURL: URL? = RunnerLocator.userURL()
   ) {
     self.options = options
     self.udid = udid
     self.isSimulator = isSimulator
+    self.buildTarget = RunnerBuildTarget(platform: platform, simulator: isSimulator)
     self.rootURL = rootURL
     self.buildURL = buildURL
     self.deviceName = deviceName
@@ -114,7 +116,7 @@ final class RunnerLauncher: Sendable {
   }
 
   func run() throws -> Int32 {
-    let derivedData = buildURL.appendingPathComponent(isSimulator ? "DerivedData-sim" : "DerivedData-device", isDirectory: true)
+    let derivedData = buildURL.appendingPathComponent(buildTarget.derivedDataName, isDirectory: true)
     let logsURL = stateURL.appendingPathComponent("logs", isDirectory: true)
     try FileManager.default.createDirectory(at: logsURL, withIntermediateDirectories: true)
     let stamp = Self.timestamp()
@@ -122,7 +124,7 @@ final class RunnerLauncher: Sendable {
       info("session \(session) (\(infoURL.path)), port \(options.port)")
     }
 
-    let platform = XCTestRunSelection.platform(isSimulator: isSimulator)
+    let platform = buildTarget.sdk
     // A few milliseconds; computed on every start so a build of other sources is never reused.
     let sourceHash = try RunnerSourceHash.compute(root: rootURL)
     let bundleIDPrefix = options.bundleIDPrefix ?? RunnerBundleID.prefix(configured: nil, teamID: options.teamID).prefix
@@ -186,14 +188,15 @@ final class RunnerLauncher: Sendable {
         derivedData: derivedData,
         teamID: options.teamID,
         sourceHash: sourceHash,
-        bundleIDPrefix: bundleIDPrefix
+        bundleIDPrefix: bundleIDPrefix,
+        target: buildTarget
       )
       RunnerBuildStamp.remove(derivedData: derivedData)
       let buildStart = Date()
       // No time limit: a build can rightly take very long, and shows progress in its log. Ctrl-C and relay
       // stop end it (`StartCancellation`).
       try Shell.xcrun(buildArguments, log: buildLog, echo: options.verbose, timeout: nil)
-      guard let built = XCTestRunSelection.built(Self.xctestrunFiles(in: derivedData), since: buildStart) else {
+      guard let built = XCTestRunSelection.built(Self.xctestrunFiles(in: derivedData), since: buildStart, platform: platform) else {
         throw SetupError(description: "build succeeded but no .xctestrun was found under \(derivedData.path)")
       }
       do {
@@ -365,11 +368,11 @@ final class RunnerLauncher: Sendable {
   /// build settings (`RunnerBuildVersion`), for `/ping` and `/health` to report. `bundleIDPrefix` makes the
   /// bundle IDs (`RunnerBundleID`).
   static func buildArguments(projectURL: URL, destination: String, derivedData: URL, teamID: String?,
-                             sourceHash: String, bundleIDPrefix: String) -> [String] {
+                             sourceHash: String, bundleIDPrefix: String, target: RunnerBuildTarget = .iOSSimulator) -> [String] {
     var args = [
       "xcodebuild", "build-for-testing",
       "-project", projectURL.path,
-      "-scheme", scheme,
+      "-scheme", target.scheme,
       "-destination", destination,
       "-derivedDataPath", derivedData.path
     ] + RunnerBuildVersion.buildSettings(sourceHash: sourceHash)

@@ -200,6 +200,7 @@ struct InstallOptions: Equatable {
   var project: String?
   /// Also build the runner for simulators, so the first `relay start` on a simulator skips the build.
   var build = false
+  var platform: Device.Platform?
   /// Shows xcodebuild's output while `--build` builds, as `relay start --verbose` does.
   var verbose = false
   var remove = false
@@ -208,14 +209,16 @@ struct InstallOptions: Equatable {
 enum InstallCommand {
   static let usage = """
   Usage:
-    relay runner install [--project <PATH>] [--build [--verbose]]
+    relay runner install [--project <PATH>] [--build [--platform iOS|tvOS] [--verbose]]
     relay runner uninstall
 
   Only needed for a relay binary copied away from its directory. install copies the runner project
   and the agent skill from the extracted release or checkout (--project, $RELAY_HOME, the current
   directory, or the relay executable's directory) to ~/.relay/runner, replacing a previous copy, and
-  records the relay version. --build also builds it for simulators (log: ~/.relay/logs/build-*.log;
-  --verbose also shows xcodebuild's output). uninstall deletes ~/.relay/runner and its builds;
+  records the relay version. --build prebuilds the runner for iOS simulators by default.
+  Use --build --platform tvOS to prebuild it for Apple TV simulators. Build logs are in
+  ~/.relay/logs/build-*.log. --verbose also shows xcodebuild's output.
+  uninstall deletes ~/.relay/runner and its builds.
   config.json and runner.json stay. (Until 0.8.0, relay install and relay uninstall without an app
   did this; now they take an app.)
   """
@@ -245,12 +248,14 @@ enum InstallCommand {
     }
 
     guard options.build else { return RunnerExitCode.success.rawValue }
-    let derivedData = RunnerProject.buildDirectory(root: root, home: home).appendingPathComponent("DerivedData-sim", isDirectory: true)
+    let platform = options.platform ?? .iOS
+    let target = RunnerBuildTarget(platform: platform, simulator: true)
+    let derivedData = RunnerProject.buildDirectory(root: root, home: home).appendingPathComponent(target.derivedDataName, isDirectory: true)
     // Named like relay start's build logs, in the same directory.
     let logsURL = home.appendingPathComponent(".relay/logs", isDirectory: true)
     try FileManager.default.createDirectory(at: logsURL, withIntermediateDirectories: true)
     let buildLogURL = try RunnerLauncher.createLog("build", in: logsURL, stamp: RunnerLauncher.timestamp(), port: nil)
-    output("building the runner for simulators into \(derivedData.path) (log: \(buildLogURL.path))")
+    output("building the runner for \(platform.rawValue) simulators into \(derivedData.path) (log: \(buildLogURL.path))")
     let buildLog = try FileHandle(forWritingTo: buildLogURL)
     defer { try? buildLog.close() }
     let sourceHash = try RunnerSourceHash.compute(root: root)
@@ -260,11 +265,12 @@ enum InstallCommand {
     ).prefix
     let arguments = RunnerLauncher.buildArguments(
       projectURL: root.appendingPathComponent(RunnerProject.projectPath),
-      destination: "generic/platform=iOS Simulator",
+      destination: target.genericDestination,
       derivedData: derivedData,
       teamID: nil,
       sourceHash: sourceHash,
-      bundleIDPrefix: bundleIDPrefix
+      bundleIDPrefix: bundleIDPrefix,
+      target: target
     )
     do {
       // Not at the same time as a relay start's build or launch from this DerivedData (see BuildLock).
@@ -281,7 +287,7 @@ enum InstallCommand {
       // The runner is installed; only the prebuild failed, and relay start builds it again anyway.
       throw SetupError(description: "\(error)\nthe runner is installed, but building it failed; see \(buildLogURL.path)")
     }
-    output("built; relay start on a simulator reuses it")
+    output("built; relay start on a \(platform.rawValue) simulator reuses it")
     return RunnerExitCode.success.rawValue
   }
 }

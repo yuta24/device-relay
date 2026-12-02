@@ -90,14 +90,6 @@ enum RunnerBundleID {
   }
 }
 
-extension XCTestRunSelection {
-  /// `-iphonesimulator` from `RelayRunner_iphonesimulator27.2-arm64.xctestrun`: the suffix of the products
-  /// directory (`Debug-iphonesimulator`) the file points at. Nil for a name relay cannot read.
-  static func sdkPlatform(ofFileNamed name: String) -> String? {
-    ["iphonesimulator", "iphoneos"].first { sdkVersion(ofFileNamed: name, platform: $0) != nil }.map { "-\($0)" }
-  }
-}
-
 extension RunnerOperation {
   /// The operation with `host` replaced by the host app's bundle ID wherever it takes a bundle ID.
   func resolvingHostAlias(_ host: String?) throws -> RunnerOperation {

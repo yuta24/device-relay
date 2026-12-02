@@ -34,6 +34,44 @@ struct DeviceListTests {
     #expect(!devices[1].isActive)
   }
 
+  @Test func listsAndSelectsAppleTVSimulators() throws {
+    let devices = try DeviceList.parseSimctl(Data(mixedSimulatorList.utf8))
+    let television = try #require(devices.first { $0.udid == "TV-SIM" })
+    #expect(devices.count == 2)
+    #expect(devices.first { $0.udid == simulatorUDID }?.platform == .iOS)
+    #expect(television.platform == .tvOS)
+    #expect(television.os == "tvOS 27.2")
+    #expect(television.isSupported && television.isBooted)
+    #expect(try DeviceSelector.select(from: devices, udid: television.udid, name: nil, simulator: true, os: "27.2").device == television)
+    let objects = try #require(try JSONSerialization.jsonObject(with: DeviceList.json(devices)) as? [[String: Any]])
+    #expect(objects.first { $0["udid"] as? String == "TV-SIM" }?["platform"] as? String == "tvOS")
+    #expect(DeviceList.table(devices).contains("PLATFORM"))
+  }
+
+  @Test func physicalAppleTVIsListedButCannotBeSelectedForStart() throws {
+    let output = """
+    {"result":{"devices":[
+      {"identifier":"TV-PHYSICAL","properties":{
+        "hardware":{"productType":"AppleTV14,1"},"state":{"name":"My Apple TV"},"connection":{"state":"connected"}}},
+      {"identifier":"TV-LEGACY","hardwareProperties":{"platform":"tvOS"}}
+    ]}}
+    """
+    let devices = try DeviceList.parseDevicectl(Data(output.utf8))
+    #expect(devices.count == 2)
+    #expect(devices.allSatisfy { $0.platform == .tvOS && !$0.isSupported })
+    #expect(DeviceList.table(devices).contains("connected (unsupported)"))
+    let objects = try #require(try JSONSerialization.jsonObject(with: DeviceList.json(devices)) as? [[String: Any]])
+    #expect(objects.allSatisfy { $0["supported"] as? Bool == false })
+    let targets = try devices + DeviceList.parseSimctl(Data(simulatorPlatformList(ios: "Booted").utf8))
+    #expect(try DeviceSelector.select(from: targets, udid: nil, name: nil).device.udid == simulatorUDID)
+    #expect {
+      try DeviceSelector.select(from: targets, udid: "TV-PHYSICAL", name: nil)
+    } throws: { "\($0)" == "My Apple TV (TV-PHYSICAL): Physical Apple TV is unsupported; select a tvOS simulator" }
+    #expect {
+      try DeviceSelector.select(from: targets, udid: nil, name: "My Apple TV")
+    } throws: { "\($0)" == devices.first?.unsupportedReason }
+  }
+
   @Test func namesRuntimesAndDeviceTypes() {
     #expect(DeviceList.osName(simulatorRuntime: "com.apple.CoreSimulator.SimRuntime.iOS-26-5") == "iOS 26.5")
     #expect(DeviceList.osName(simulatorRuntime: "com.apple.CoreSimulator.SimRuntime.xrOS-2-0") == "xrOS 2.0")
@@ -192,6 +230,32 @@ struct DeviceListTests {
 }
 
 struct DeviceSelectorTests {
+  @Test(arguments: [nil, "review"] as [String?], ["Shutdown", "Booted"])
+  func automaticallySelectsIOSWhetherTVOSIsBootedOrNot(session: String?, tvosState: String) throws {
+    let devices = try DeviceList.parseSimctl(Data(simulatorPlatformList(ios: "Booted", tvos: tvosState).utf8))
+    for simulator in [false, true] {
+      let selection = try DeviceSelector.select(from: devices, udid: nil, name: nil, simulator: simulator, session: session)
+      #expect(selection.device.udid == simulatorUDID)
+      #expect(selection.isAutomatic)
+    }
+  }
+
+  @Test(arguments: [nil, "review"] as [String?])
+  func aBootedTVOSSimulatorRequiresExplicitSelection(session: String?) throws {
+    let devices = try DeviceList.parseSimctl(Data(mixedSimulatorList.utf8))
+    for simulator in [false, true] {
+      #expect {
+        try DeviceSelector.select(from: devices, udid: nil, name: nil, simulator: simulator, os: "27.2", session: session)
+      } throws: { error in
+        let message = String(describing: error)
+        return message.contains("pass --udid or --device to select a booted tvOS simulator")
+          && message.contains("Apple TV 4K") && message.contains("TV-SIM")
+      }
+    }
+    #expect(try DeviceSelector.select(from: devices, udid: nil, name: "Apple TV 4K", session: session).device.udid == "TV-SIM")
+    #expect(try DeviceSelector.select(from: devices, udid: "TV-SIM", name: nil, session: session).device.udid == "TV-SIM")
+  }
+
   @Test func picksByUDIDCaseInsensitively() throws {
     let devices = [device("Phone", udid: "ABC-1"), simulator("Sim", udid: "DEF-2")]
     #expect(try DeviceSelector.select(from: devices, udid: "def-2", name: nil).device.udid == "DEF-2")
@@ -222,7 +286,7 @@ struct DeviceSelectorTests {
                       simulator("iPhone 17 Pro", udid: "S2", os: "iOS 26.10")]
     let selection = try DeviceSelector.select(from: simulators, udid: nil, name: "iPhone 17 Pro")
     #expect(selection.device.udid == "S3")
-    #expect(selection.reason == #"--device; the newest iOS of 3 simulators named "iPhone 17 Pro""#)
+    #expect(selection.reason == #"--device; the newest runtime of 3 simulators named "iPhone 17 Pro""#)
     #expect(!selection.isAutomatic)
     // 26.10 is newer than 26.5: components are compared as numbers.
     #expect(try DeviceSelector.select(from: Array(simulators.prefix(1)) + simulators.suffix(1), udid: nil, name: "iPhone 17 Pro").device.udid == "S2")
@@ -278,7 +342,7 @@ struct DeviceSelectorTests {
       try DeviceSelector.select(from: devices, udid: nil, name: nil, simulator: true)
     } throws: { error in
       let lines = String(describing: error).split(separator: "\n").map(String.init)
-      return lines.first == "no booted iOS simulator (--simulator); pass --device <name> to boot one (it is shut down when relay exits):"
+      return lines.first == "no booted simulator (--simulator); pass --device <name> to boot one (it is shut down when relay exits):"
         && lines.dropFirst() == ["  B (iOS 27.0, simulator, shutdown) S2", "  A (iOS 26.5, simulator, shutdown) S1"]
     }
   }
@@ -301,7 +365,7 @@ struct DeviceSelectorTests {
     #expect {
       try DeviceSelector.select(from: devices, udid: nil, name: "iPhone 17 Pro", os: "25")
     } throws: { error in
-      String(describing: error).hasPrefix(#"no device or iOS simulator named "iPhone 17 Pro" (--os 25):"#)
+      String(describing: error).hasPrefix(#"no device or simulator named "iPhone 17 Pro" (--os 25):"#)
         && String(describing: error).contains("iOS 26.5, simulator, shutdown) S1")
     }
   }

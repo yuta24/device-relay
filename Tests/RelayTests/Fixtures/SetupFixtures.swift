@@ -34,6 +34,23 @@ func simctlList(_ entries: [(udid: String, name: String, state: String)], runtim
   return #"{"devices":{"\#(runtime)":[\#(devices.joined(separator: ","))],"com.apple.CoreSimulator.SimRuntime.watchOS-12-0":[{"udid":"W","name":"Watch","state":"Booted","isAvailable":true}]}}"#
 }
 
+/// simctl output with a shared version across iOS and tvOS, and an unsupported watchOS runtime.
+let mixedSimulatorList = simulatorPlatformList()
+
+func simulatorPlatformList(ios: String = "Shutdown", tvos: String = "Booted") -> String {
+  """
+  {"devices":{
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
+      {"udid":"\(simulatorUDID)","name":"iPhone 17 Pro","state":"\(ios)","isAvailable":true}],
+    "com.apple.CoreSimulator.SimRuntime.tvOS-27-2":[
+      {"udid":"TV-SIM","name":"Apple TV 4K","state":"\(tvos)","isAvailable":true,
+       "deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K"}],
+    "com.apple.CoreSimulator.SimRuntime.watchOS-12-0":[
+      {"udid":"WATCH-SIM","name":"Watch","state":"Booted","isAvailable":true}]
+  }}
+  """
+}
+
 /// The dummy certificate's SHA-1 and PEM: CN "Apple Development: Test User (ABCDE12345)", OU "TEAM000001".
 let certificateSHA1 = "3335F4D53A603E933F7178D3C26B025F393032D5"
 let certificatePEM = """

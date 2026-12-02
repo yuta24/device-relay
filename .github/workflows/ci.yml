@@ -145,7 +145,7 @@ jobs:
             image: macos-latest
     runs-on: ${{ needs.package-changes.result == 'success' && needs.package-changes.outputs.code == 'false' && 'ubuntu-latest' || matrix.image }}
     # Phase budgets plus normal stop, fallback cleanup, CLI build and diagnostics.
-    timeout-minutes: 60
+    timeout-minutes: 63
     steps:
       - name: Documentation or skill Markdown-only PR
         if: env.RUN_CODE_CI != 'true'
@@ -176,3 +176,11 @@ jobs:
           path: runner-smoke/
           if-no-files-found: warn
           retention-days: 7
+      - name: Build Runner for the Apple TV simulator
+        if: ${{ !cancelled() && env.RUN_CODE_CI == 'true' && matrix.image == 'xcode-27' }}
+        run: |
+          time xcrun xcodebuild build-for-testing \
+            -project Runner/RelayRunner.xcodeproj -scheme RelayRunnerTV \
+            -destination 'generic/platform=tvOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/relay-tvos-build" CODE_SIGNING_ALLOWED=NO
+        timeout-minutes: 3

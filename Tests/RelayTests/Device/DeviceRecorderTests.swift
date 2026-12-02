@@ -22,6 +22,12 @@ struct DeviceCaptureTests {
       + "recording a device needs it connected with a USB cable and unlocked")
   }
 
+  @Test func aPhysicalAppleTVCannotBeRecorded() throws {
+    let appleTV = Device(name: "Apple TV", udid: "TV-1", kind: .device, state: "connected",
+                         isAvailable: true, transport: "wired", platform: .tvOS)
+    #expect(DeviceCapture.connectionProblem(appleTV) == "Apple TV (TV-1): Physical Apple TV is unsupported; select a tvOS simulator")
+  }
+
   @Test func cameraAccessIsNeeded() throws {
     #expect(DeviceCapture.accessProblem(.authorized) == nil)
     // Asked for before it counts.

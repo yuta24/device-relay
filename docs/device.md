@@ -1,9 +1,17 @@
-# 実機
+# 端末とリモコン
 
 実機でランナーを使うための準備、署名、バンドル ID、接続経路、録画の初回準備を説明します。
 インストールは「[セットアップ](setup.md)」、起動後の運用は「[起動とセッション](sessions.md)」を参照してください。
 
-## 準備
+## Apple TV シミュレータ
+
+`relay devices` で表示するプラットフォームは `tvOS` です。`relay start --simulator --udid <UDID>` でシミュレータを選びます。Apple TV の実機は未対応です。一覧では `unsupported` と表示し、明示的に選ぶと `start`、`doctor`、`logs`、`crashes`、`install`、`uninstall` は未対応と伝えます。ランナーの端末を使う `record start` も、対象が Apple TV 実機なら録画を拒みます。
+
+`relay button up|down|left|right|select|menu|playPause|home` は XCTest の公開 API `XCUIRemote.shared.press` で 1 回ずつ押します。Home は押下の終了後に応答し、ホーム画面は前面のアプリが HeadBoard または PineBoard になることで確認できます。[対応コマンドと制約](http-api.md#tvos-シミュレータ)
+
+## 実機
+
+### 準備
 
 実機でランナーを起動するには、端末の設定と Mac とのペアリングを済ませます。
 
@@ -161,7 +169,7 @@ iPhone 14 Pro（iOS 26.7.3）を Wi-Fi だけでつないだ実測では、trans
 ホームボタンのない端末が前提で、ホームボタンのある端末では同じジェスチャーでコントロールセンターが開きます。
 代用する理由と経路ごとの時間は「[実機の home](design.md#実機の-home)」を参照してください。
 
-`volumeUp` / `volumeDown` は実機でのみ使えます。シミュレータでは `400` になります。
+`volumeUp` / `volumeDown` は iOS 実機で使えます。iOS シミュレータでは `400`、tvOS では `422 unsupported_on_platform` です。
 
 ## 録画の準備
 

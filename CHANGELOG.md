@@ -2,6 +2,12 @@
 
 以前の版から更新するときに、スクリプトや設定を直す必要がある変更を書きます。すべての変更の一覧は GitHub の [Releases](https://github.com/yuta24/device-relay/releases) にあります。全体の入口は [README](README.ja.md) です。
 
+## 未リリース
+
+### Apple TV シミュレータ
+
+`relay devices` に tvOS シミュレータが加わりました。`--udid` または `--device` を指定して使います。一覧にプラットフォームを表示し、Apple TV 実機は未対応と表示します。`relay devices` の表には `KIND` と `OS` の間に `PLATFORM` 列が加わり、JSON の各端末には `platform`（`iOS` または `tvOS`）と `supported` が加わります。表の列を位置で読むスクリプトは、列の追加に合わせて直してください。tvOS ではランナーの起動、画面と要素の読み取り、アプリの起動と終了、リモコン 8 ボタン、キーボードを開いた後の文字入力を使えます。タッチ、スクロール探索、スライダーとピッカー、特殊キー、向き変更、ヒンジは iOS 用です。[対応エンドポイント](docs/http-api.md#tvos-シミュレータ)
+
 ## 0.11.0
 
 ### relay logs の絞り込みと件数制限

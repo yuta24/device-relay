@@ -132,3 +132,27 @@ enum RunnerRequestValues {
     return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
   }
 }
+
+/// The button names accepted by the CLI and the platform-specific runner.
+enum RunnerButton: String, CaseIterable {
+  case home, volumeUp, volumeDown
+  case up, down, left, right, select, menu, playPause
+
+  init?(requestName: String) {
+    switch requestName {
+    case "volume-up": self = .volumeUp
+    case "volume-down": self = .volumeDown
+    default:
+      guard let button = Self(rawValue: requestName) else { return nil }
+      self = button
+    }
+  }
+
+  func isSupported(television: Bool, simulator: Bool) -> Bool {
+    switch self {
+    case .home: return true
+    case .volumeUp, .volumeDown: return !television && !simulator
+    default: return television
+    }
+  }
+}

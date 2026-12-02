@@ -17,7 +17,12 @@ struct RunnerDisplay: Equatable {
 
   /// `/health`'s `displays` entry: the portrait size, like the `devicectl` bounds divided by the scale.
   var json: [String: Any] {
-    ["id": id, "width": size.width, "height": size.height, "scale": scale, "main": isMain]
+    json(orientation: .portrait)
+  }
+
+  func json(orientation: RunnerInterfaceOrientation) -> [String: Any] {
+    let displayed = RunnerDisplays.screenSize(portrait: size, orientation: orientation)
+    return ["id": id, "width": displayed.width, "height": displayed.height, "scale": scale, "main": isMain]
   }
 }
 

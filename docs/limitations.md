@@ -5,6 +5,12 @@ device-relay の症状・制約から、説明と対処のある節を引く索�
 
 ## 症状・制約から探す
 
+### Apple TV シミュレータ
+
+画面と要素の読み取り、アプリの起動・終了、リモコンの 1 回の押下、キーボード表示後の文字入力に対応します。Apple TV の実機は未対応です。
+
+`POST /tap`、`/press`、`/swipe`、`/pinch`、`/adjust`、`/key`、`/orientation`、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` を返します。`/find` のスクロールと `/type` の特殊キーも同じです。`/find` の `hittable: true` は `422 hit_test_unavailable` です。リモコンで移動し、`/source` の `hasFocus` で移動先を確認できます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
+
 ### 要素とタッチ
 
 | 症状・制約 | どうなるか（1 文） | 読む節 |
@@ -38,7 +44,7 @@ device-relay の症状・制約から、説明と対処のある節を引く索�
 | ローカルネットワーク許可 | 実機では初回にローカルネットワークの許可ダイアログが出ることがあります。 | [準備](device.md#準備) |
 | 実機で DRM 付き映像がスクリーンショットに黒く写る | 映像の中身は確かめられません（利用者からの報告で、relay では確かめていません）。 | [スクリーンショット](screen.md#スクリーンショット) |
 | 実機の `home` | スワイプで代用するため、ホームボタンのある端末ではコントロールセンターが開きます。 | [ホームと音量ボタン](device.md#ホームと音量ボタン) |
-| 音量ボタン | `volumeUp` / `volumeDown` は実機でのみ使えます。 | [ホームと音量ボタン](device.md#ホームと音量ボタン) |
+| 音量ボタン | `volumeUp` / `volumeDown` は iOS 実機で使えます。 | [ホームと音量ボタン](device.md#ホームと音量ボタン) |
 | usbmux 非対応 | 実機への接続には CoreDevice トンネルを使い、USB でも、Mac と同じネットワークの Wi-Fi でも張られます。`--allow-wifi` はトンネルが使えないときの代わりです。 | [接続の経路](device.md#接続の経路) |
 | Wi-Fi 接続の途切れ | 数秒途切れるとランナーが止まり、通信が戻っても自動では戻らないため `relay start` をやり直します。 | [接続の経路](device.md#接続の経路) |
 | 実機のログ | 収集に Mac の管理者の権限が要り、relay は sudo を実行しないので `logs_permission_denied` で失敗します。管理者でないアカウントでは、`sudo` を付けても取れません。`--archive` の絞り込みはシミュレータで収集した logarchive で確認済みです。実機から収集した logarchive での動作は未確認です。 | [実機のログと logarchive](cli.md#実機のログと-logarchive) |

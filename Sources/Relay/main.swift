@@ -33,7 +33,7 @@ do {
     }
     let launcher = RunnerLauncher(options: setup.options, udid: setup.device.udid, isSimulator: setup.device.kind == .simulator,
                                   rootURL: setup.root, buildURL: RunnerProject.buildDirectory(root: setup.root),
-                                  deviceName: setup.device.name)
+                                  deviceName: setup.device.name, platform: setup.device.platform ?? .iOS)
     launcher.onReady = { setup.saveTeam() }
     let status: Int32
     do {
@@ -65,7 +65,7 @@ do {
     if json {
       FileHandle.standardOutput.write(try DeviceList.json(devices) + Data("\n".utf8))
     } else {
-      print(devices.isEmpty ? "no devices or iOS simulators found\(os.map { " with --os \($0)" } ?? "")" : DeviceList.table(devices))
+      print(devices.isEmpty ? "no devices or supported simulators found\(os.map { " with --os \($0)" } ?? "")" : DeviceList.table(devices))
     }
   case .doctor(let options):
     exit(Doctor.run(options))

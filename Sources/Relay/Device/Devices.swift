@@ -7,6 +7,11 @@ struct Device: Equatable {
     case simulator
   }
 
+  enum Platform: String, CaseIterable, Sendable {
+    case iOS
+    case tvOS
+  }
+
   var name: String
   var udid: String
   var kind: Kind
@@ -24,10 +29,19 @@ struct Device: Equatable {
   var ddiServicesAvailable: Bool?
   /// Devices: devicectl's transport (`wired` for USB, `localNetwork`); nil when it has none.
   var transport: String?
+  var platform: Platform? = .iOS
+
+  var isSupported: Bool { kind == .simulator || platform != .tvOS }
+  var unsupportedReason: String? {
+    isSupported ? nil : "\(name) (\(udid)): Physical Apple TV is unsupported; select a tvOS simulator"
+  }
+
+  /// Apple TV simulators must be selected explicitly.
+  var canSelectAutomatically: Bool { isSupported && (kind == .device || platform == .iOS) }
 
   var isBooted: Bool { kind == .simulator && state == "booted" }
 
-  /// A connected device or a booted simulator: what `relay start` picks without `--udid`.
+  /// A connected device or a booted simulator.
   var isActive: Bool { kind == .device ? isAvailable : isBooted }
 
   /// The major version of `os`, e.g. 26 for `iOS 26.7.1`.
@@ -52,13 +66,13 @@ struct Device: Equatable {
 
   /// One line for messages: `Test Phone (iPhone 14 Pro, iOS 26.7.1, device, connected) <UDID>`.
   var summary: String {
-    let details = [model, os, kind.rawValue, state].compactMap { $0 }.joined(separator: ", ")
+    let details = [model, os, kind.rawValue, state, isSupported ? nil : "unsupported"].compactMap { $0 }.joined(separator: ", ")
     return "\(name) (\(details)) \(udid)"
   }
 }
 
 enum DeviceList {
-  /// Physical devices and iOS simulators, read with `devicectl` and `simctl`. A failing `devicectl`
+  /// Physical devices and supported simulators, read with `devicectl` and `simctl`. A failing `devicectl`
   /// (older Xcode, CoreDevice not running) leaves only the simulators, with the error in `warnings`.
   /// `udid` and `simulator` are the `--udid` and `--simulator` of `relay start` / `relay doctor`: when they
   /// leave only simulators to pick from (`devicectlSkipReason`), devicectl is not asked at all, so a slow or
@@ -162,7 +176,13 @@ enum DeviceList {
       return nil
     }
 
-    let platform = hardware["platform"] as? String ?? oldHardware["platform"] as? String
+    let platformName = hardware["platform"] as? String ?? oldHardware["platform"] as? String
+    let productType = hardware["productType"] as? String ?? oldHardware["productType"] as? String
+    let platform: Device.Platform? = switch platformName?.lowercased() {
+    case "tvos", "appletvos": .tvOS
+    case "ios", "ipados", "iphoneos": .iOS
+    default: productType?.hasPrefix("AppleTV") == true ? .tvOS : nil
+    }
     let version = (software["osVersionNumber"] as? [String: Any])?["stringValue"] as? String
       ?? oldDevice["osVersionNumber"] as? String
     let transport = connection["transportType"] as? String ?? oldConnection["transportType"] as? String
@@ -173,14 +193,15 @@ enum DeviceList {
       kind: .device,
       model: hardware["marketingName"] as? String ?? oldHardware["marketingName"] as? String
         ?? hardware["productType"] as? String ?? oldHardware["productType"] as? String,
-      os: version.map { [platform, $0].compactMap { $0 }.joined(separator: " ") },
+      os: version.map { [platformName ?? platform?.rawValue, $0].compactMap { $0 }.joined(separator: " ") },
       state: connectionState,
       // A device that is not plugged in or on the network has no transport and is `unavailable`.
       isAvailable: connectionState == "connected" || (transport != nil && connectionState != "unavailable"),
       pairingState: connection["pairingState"] as? String ?? oldConnection["pairingState"] as? String,
       developerModeEnabled: developerMode(state["developerModeStatus"] ?? oldDevice["developerModeStatus"]),
       ddiServicesAvailable: oldDevice["ddiServicesAvailable"] as? Bool,
-      transport: transport
+      transport: transport,
+      platform: platform
     )
   }
 
@@ -194,8 +215,7 @@ enum DeviceList {
     }
   }
 
-  /// iOS simulators in `simctl list devices --json`. Other platforms (watchOS, tvOS, ...) are left
-  /// out: the runner is an iOS test bundle.
+  /// iOS and tvOS simulators in `simctl list devices --json`.
   static func parseSimctl(_ data: Data) throws -> [Device] {
     // simctl may print warnings before the JSON on the merged output.
     let json = data.firstIndex(of: UInt8(ascii: "{")).map { data[$0...] } ?? data
@@ -205,7 +225,8 @@ enum DeviceList {
     }
     var devices: [Device] = []
     for (runtime, entries) in runtimes {
-      guard let os = osName(simulatorRuntime: runtime), os.hasPrefix("iOS ") else { continue }
+      guard let os = osName(simulatorRuntime: runtime),
+            let platform = Device.Platform.allCases.first(where: { os.hasPrefix("\($0.rawValue) ") }) else { continue }
       for entry in entries as? [[String: Any]] ?? [] {
         guard let udid = entry["udid"] as? String, let name = entry["name"] as? String else { continue }
         devices.append(Device(
@@ -215,7 +236,8 @@ enum DeviceList {
           model: (entry["deviceTypeIdentifier"] as? String).flatMap(modelName(simulatorDeviceType:)),
           os: os,
           state: (entry["state"] as? String ?? "unknown").lowercased(),
-          isAvailable: entry["isAvailable"] as? Bool ?? false
+          isAvailable: entry["isAvailable"] as? Bool ?? false,
+          platform: platform
         ))
       }
     }
@@ -242,12 +264,13 @@ enum DeviceList {
 
   // MARK: - Output
 
-  /// The `relay devices` table: name, UDID, kind, OS, state.
+  /// The `relay devices` table: name, UDID, kind, platform, OS, state.
   static func table(_ devices: [Device]) -> String {
-    let header = ["NAME", "UDID", "KIND", "OS", "STATE"]
+    let header = ["NAME", "UDID", "KIND", "PLATFORM", "OS", "STATE"]
     let rows = devices.map { device in
-      [device.name, device.udid, device.kind.rawValue, device.os ?? "-",
-       device.isAvailable || device.state == "unavailable" ? device.state : "\(device.state) (unavailable)"]
+      let state = device.isAvailable || device.state == "unavailable" ? device.state : "\(device.state) (unavailable)"
+      return [device.name, device.udid, device.kind.rawValue, device.platform?.rawValue ?? "-", device.os ?? "-",
+              device.isSupported ? state : "\(state) (unsupported)"]
     }
     let widths = header.indices.map { column in ([header] + rows).map { displayWidth($0[column]) }.max() ?? 0 }
     return ([header] + rows).map { row in
@@ -275,8 +298,9 @@ enum DeviceList {
     let objects: [[String: Any]] = devices.map { device in
       var object: [String: Any] = [
         "name": device.name, "udid": device.udid, "kind": device.kind.rawValue,
-        "state": device.state, "available": device.isAvailable
+        "state": device.state, "available": device.isAvailable, "supported": device.isSupported
       ]
+      object["platform"] = device.platform?.rawValue
       object["model"] = device.model
       object["os"] = device.os
       object["pairingState"] = device.pairingState
@@ -290,7 +314,7 @@ enum DeviceList {
 /// The device `DeviceSelector` picked, and how, for `relay start` and `relay doctor` to show.
 struct DeviceSelection: Equatable {
   var device: Device
-  /// The options that picked it and why, e.g. `--device; the newest iOS of 3 simulators named "iPhone 17 Pro"`,
+  /// The options that picked it and why, e.g. `--device; the newest runtime of 3 simulators named "iPhone 17 Pro"`,
   /// or why it was picked automatically, e.g. `the only booted simulator (--simulator)`.
   var reason: String
   /// Neither `--udid` nor `--device`: picked from what is connected or booted.
@@ -299,22 +323,25 @@ struct DeviceSelection: Equatable {
 
 /// Picks the device `relay start` and `relay doctor` work on.
 enum DeviceSelector {
-  /// `--udid`, else `--device <name>`, else the only connected device, else the only booted simulator.
+  /// `--udid`, else `--device <name>`, else the only connected device, else the only booted iOS simulator.
   /// `simulator` (`--simulator`) leaves out devices, and `os` (`--os`) keeps those whose OS version
   /// starts with it (see `Device.matches(os:)`), before any of that. `inUse` holds the devices another
   /// `relay start` runs on, by uppercase UDID, with who runs there: the automatic choice leaves them out,
   /// since another relay start could not use them anyway, while one named with `--udid` or `--device` is
   /// picked as usual, so the error says it is in use rather than some other device being operated.
-  /// `session` (a `relay start` of a session) takes the first of several free booted simulators, newest iOS
+  /// `session` (a `relay start` of a session) takes the first of several free booted simulators, newest runtime
   /// then name then UDID, instead of failing: sessions start side by side, and the one that loses the race for
   /// a simulator selects again (see `StartSetup.prepare`) and takes the next. Connected devices are never guessed.
   static func select(from devices: [Device], udid: String?, name: String?, simulator: Bool = false, os: String? = nil,
                      inUse: [String: String] = [:], session: String? = nil) throws -> DeviceSelection {
     let candidates = devices.filter { (!simulator || $0.kind == .simulator) && (os.map($0.matches(os:)) ?? true) }
-    let scope = simulator ? "iOS simulator" : "device or iOS simulator"
+    let scope = simulator ? "simulator" : "device or simulator"
     let filters = [simulator ? "--simulator" : nil, os.map { "--os \($0)" }].compactMap { $0 }
     let filterNote = filters.isEmpty ? "" : " (\(filters.joined(separator: " ")))"
-    func selection(_ device: Device, _ option: String?, _ detail: String? = nil) -> DeviceSelection {
+    func selection(_ device: Device, _ option: String?, _ detail: String? = nil) throws -> DeviceSelection {
+      if let reason = device.unsupportedReason {
+        throw SetupError(description: reason)
+      }
       guard let option else {
         return DeviceSelection(device: device, reason: (detail ?? "") + filterNote, isAutomatic: true)
       }
@@ -326,29 +353,31 @@ enum DeviceSelector {
       guard let device = candidates.first(where: { $0.udid.caseInsensitiveCompare(udid) == .orderedSame }) else {
         throw SetupError(description: "no \(scope) with UDID \(udid)\(filterNote)\(candidateList(candidates))")
       }
-      return selection(device, "--udid")
+      return try selection(device, "--udid")
     }
     if let name {
       let named = { (devices: [Device]) in devices.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
-      let matches = named(candidates)
+      let namedCandidates = named(candidates)
+      let supported = namedCandidates.filter(\.isSupported)
+      let matches = supported.isEmpty ? namedCandidates : supported
       switch matches.count {
       case 0:
         // The same name outside --simulator/--os shows what to change; otherwise every candidate.
         let others = named(devices)
         throw SetupError(description: "no \(scope) named \"\(name)\"\(filterNote)\(candidateList(others.isEmpty ? candidates : others))")
       case 1:
-        return selection(matches[0], "--device")
+        return try selection(matches[0], "--device")
       default:
         // Simulators of different runtimes share names; the one in use is what people mean.
         let active = matches.filter(\.isActive)
         if active.count == 1 {
-          return selection(active[0], "--device", "the only connected or booted one of \(matches.count) named \"\(name)\"")
+          return try selection(active[0], "--device", "the only connected or booted one of \(matches.count) named \"\(name)\"")
         }
         // Else the newest runtime, usually the one the selected Xcode ships with. Devices are never guessed.
         let pool = active.isEmpty ? matches : active
         if pool.allSatisfy({ $0.kind == .simulator }), let newest = newest(pool) {
           let which = active.isEmpty ? "" : " booted"
-          return selection(newest, "--device", "the newest iOS of \(pool.count)\(which) simulators named \"\(name)\"")
+          return try selection(newest, "--device", "the newest runtime of \(pool.count)\(which) simulators named \"\(name)\"")
         }
         let kinds = Set(matches.map(\.kind))
         let hint = kinds.count > 1 ? " (or --simulator for the simulator)" : ""
@@ -357,15 +386,16 @@ enum DeviceSelector {
       }
     }
 
-    let free = candidates.filter { inUse[$0.udid.uppercased()] == nil }
-    let taken = candidates.filter { inUse[$0.udid.uppercased()] != nil && $0.isActive }
+    let automaticCandidates = candidates.filter(\.canSelectAutomatically)
+    let free = automaticCandidates.filter { inUse[$0.udid.uppercased()] == nil }
+    let taken = automaticCandidates.filter { inUse[$0.udid.uppercased()] != nil && $0.isActive }
     let takenList = taken.isEmpty ? "" : "\nin use by another relay start:\n" + taken.map {
       "  \($0.summary) (\(inUse[$0.udid.uppercased()] ?? "in use"))"
     }.joined(separator: "\n")
     if !simulator {
       let connected = free.filter { $0.kind == .device && $0.isAvailable }
       if connected.count == 1 {
-        return selection(connected[0], nil, "the only connected device")
+        return try selection(connected[0], nil, "the only connected device")
       }
       if connected.count > 1 {
         throw SetupError(description: "\(connected.count) devices are connected\(filterNote); pass --udid or --device (or --simulator)"
@@ -374,7 +404,7 @@ enum DeviceSelector {
     }
     let booted = free.filter(\.isBooted)
     if booted.count == 1 {
-      return selection(booted[0], nil, "the only booted simulator")
+      return try selection(booted[0], nil, "the only booted simulator")
     }
     if booted.count > 1, let session {
       let ordered = booted.sorted {
@@ -383,19 +413,25 @@ enum DeviceSelector {
         let names = $0.name.caseInsensitiveCompare($1.name)
         return names != .orderedSame ? names == .orderedAscending : $0.udid < $1.udid
       }
-      return selection(ordered[0], nil, "the first of \(booted.count) free booted simulators (newest iOS, then name), for session \(session)")
+      return try selection(ordered[0], nil, "the first of \(booted.count) free booted simulators (newest runtime, then name), for session \(session)")
     }
     if booted.count > 1 {
       throw SetupError(description: "\(booted.count) simulators are booted\(filterNote); pass --udid or --device" + candidateList(booted))
     }
-    // Newest runtime first, so the list starts with the simulators worth booting.
-    let simulators = free.filter { $0.kind == .simulator && $0.isAvailable }
+    let appleTVs = candidates.filter { $0.isBooted && $0.platform == .tvOS }
+    if !appleTVs.isEmpty {
+      throw SetupError(description: "no iOS simulator available for automatic selection\(filterNote); "
+        + "pass --udid or --device to select a booted tvOS simulator" + candidateList(appleTVs) + takenList)
+    }
+
+    // Newest runtime first, so the list starts with the simulators worth booting. Include tvOS for explicit selection.
+    let simulators = candidates.filter { $0.kind == .simulator && $0.isAvailable && inUse[$0.udid.uppercased()] == nil }
       .sorted {
         let order = compare($0.osVersion ?? [], $1.osVersion ?? [])
         return order != 0 ? order > 0 : $0.name.lowercased() < $1.name.lowercased()
       }
     if simulator {
-      throw SetupError(description: "no booted iOS simulator\(filterNote); pass --device <name> to boot one "
+      throw SetupError(description: "no booted simulator\(filterNote); pass --device <name> to boot one "
         + "(it is shut down when relay exits)" + candidateList(simulators) + takenList)
     }
     throw SetupError(description: "no connected device or booted simulator\(filterNote); connect a device, or pass --udid/--device "

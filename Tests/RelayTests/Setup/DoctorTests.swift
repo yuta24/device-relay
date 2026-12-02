@@ -71,7 +71,7 @@ struct DoctorTests {
     // The only connected device, picked automatically: a note with how to try a simulator instead.
     #expect(output.contains("! target           Test Phone"))
     #expect(output.contains("relay start without --udid/--device would use it: the only connected device"))
-    #expect(output.contains("→ to try a simulator first, pass --simulator (a booted one) or --device <simulator name>"))
+    #expect(output.contains("→ to try a simulator first, pass --simulator (a booted iOS simulator) or --device <simulator name>"))
     #expect(output.contains("✓ signing          team TEAM000001 (from keychain)"))
     #expect(output.contains("! UI Automation"))
   }
@@ -104,8 +104,25 @@ struct DoctorTests {
     lines = []
     _ = Doctor.run(DoctorOptions(simulator: true), commands: host.commands, configURL: URL(fileURLWithPath: "/nonexistent/config.json"),
                    resolveProject: project, home: URL(fileURLWithPath: "/nonexistent"), output: { lines.append($0) })
-    #expect(lines.contains { $0.hasPrefix("  ! target           no booted iOS simulator (--simulator)")
-        && $0.hasSuffix("→ relay devices lists the simulators; relay doctor --device <name> checks the one relay start would boot") })
+    #expect(lines.contains { $0.hasPrefix("  ! target           no booted simulator (--simulator)")
+        && $0.hasSuffix("→ relay devices lists the simulators; relay doctor --udid <UDID> or --device <name> checks an explicit target") })
+  }
+
+  @Test func tvOSIsOnlyCheckedAsATargetWhenExplicitlySelected() {
+    let host = FakeHost()
+    host.simctl = simulatorPlatformList(ios: "Booted")
+    let both = run(DoctorOptions(simulator: true), host: host, inUse: [:])
+    #expect(both.lines.contains("Target: iPhone 17 Pro"))
+    #expect(!both.lines.contains("Target: Apple TV 4K"))
+
+    host.simctl = mixedSimulatorList
+    let onlyTV = run(DoctorOptions(simulator: true), host: host, inUse: [:])
+    #expect(onlyTV.lines.contains { $0.hasPrefix("  ! target") && $0.contains("pass --udid or --device") })
+    #expect(onlyTV.lines.contains { $0.contains("Apple TV 4K") && $0.contains("TV-SIM") })
+    #expect(!onlyTV.lines.contains("Target: Apple TV 4K"))
+
+    let explicit = run(DoctorOptions(udid: "TV-SIM"), host: host, inUse: [:])
+    #expect(explicit.lines.contains("Target: Apple TV 4K"))
   }
 
   @Test func aSimulatorUDIDIsCheckedWithoutDevicectl() {
@@ -119,7 +136,7 @@ struct DoctorTests {
     let status = Doctor.run(DoctorOptions(udid: simulatorUDID), commands: commands, configURL: URL(fileURLWithPath: "/nonexistent/config.json"),
                             resolveProject: project, home: URL(fileURLWithPath: "/nonexistent"), sandbox: { _ in [] }, output: { lines.append($0) })
     #expect(status == RunnerExitCode.success.rawValue)
-    #expect(lines.contains("  ✓ devices          0 booted simulator(s), 1 iOS simulator(s) (devices not listed: --udid is a simulator)"))
+    #expect(lines.contains("  ✓ devices          0 booted simulator(s), 1 installed simulator(s) (iOS or tvOS) (devices not listed: --udid is a simulator)"))
     #expect(!lines.contains { $0.contains("devicectl") && $0.contains("cannot list") })
   }
 
@@ -180,7 +197,7 @@ struct DoctorTests {
                      inUse: [busyUDID: heldBySession])
     #expect(result.status == RunnerExitCode.failure.rawValue)
     let target = result.lines.first { $0.hasPrefix("  ✗ target") } ?? ""
-    #expect(target.contains("no iOS simulator with UDID"))
+    #expect(target.contains("no simulator with UDID"))
     #expect(!target.contains("in use by another relay start"))
   }
 

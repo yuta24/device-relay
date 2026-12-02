@@ -4,7 +4,7 @@
 
 ## 全体の注意
 
-- **予告なく変わります**: 非公開 API は、Xcode や iOS の更新で消えたり変わったりすることがあります。ランナーは Xcode や iOS の版では分岐せず、実行時にクラス・セレクタ・シンボルがあるかだけを確かめます。引数や戻り値の型だけが変わった場合は検出できず、そのときの挙動は決まっていません（Objective-C の例外も捕捉しません）。
+- **予告なく変わります**: 非公開 API は、Xcode、iOS、tvOS の更新で消えたり変わったりすることがあります。ランナーは Xcode や iOS の版では分岐せず、実行時にクラス・セレクタ・シンボルがあるかだけを確かめます。引数や戻り値の型だけが変わった場合は検出できず、そのときの挙動は決まっていません（Objective-C の例外も捕捉しません）。
 - **対象アプリには何も入りません**: 非公開 API を使うのは、XCTest の UI テストバンドルとして端末上で動くランナー（`Runner/RelayRunnerUITests`）だけです。Mac 側の `relay` CLI は使いません。`Runner/` のコードやバンドルを対象アプリのターゲットに埋め込まないでください。App Store に提出するアプリに含めるものではありません。
 - **動作を確認した版**: Xcode 27 と iOS 26.7.1 の実機、iOS 27.0 のシミュレータです。表示が複数ある端末の項目は、Xcode 27.2 と iOS 27.2 のシミュレータで確認しました。文字入力の合成は、Xcode 27.2 と iOS 27.2 のシミュレータ、iOS 26.7.1 の実機で確認しました。`clear` のキー合成は、Xcode 27.2 と iOS 26.7.3 の実機でも確認しました。URL を開く項目は、Xcode 27.2 と iOS 27.2 のシミュレータ、iOS 26.7.1 の実機で確認しました。ほかの版は確認していません。下の API は、Xcode 27.2 の XCTest と XCUIAutomation の公開ヘッダに宣言がないことを確かめています（実体は `XCUIAutomation.framework` と `XCTAutomationSupport.framework` にあります）。
 - **更新の後の確かめ方**: `/health` の `touchSynthesis` が `private`、`foreground.source` が `private` なら、タッチ合成と前面アプリの経路は使えています。文字入力の合成は、`/health` の `typeSynthesis` が `private` であることで確かめます。iPad のウィンドウの位置は、全画面でないウィンドウで `relay find --type window` の `window` が付くことで確かめます。要素のキーボードのフォーカスは、`/source` の `hasKeyboardFocus` が `null` でないことで確かめます。共有シートの入れ物は、iPhone で共有シートを開いて `relay find --label Copy --type cell` の frame がシートの中（縦向きなら画面の下のほう）にあることで確かめます。
@@ -18,6 +18,10 @@
 | `RELAY_DISABLE_PRIVATE_FOREGROUND=1` | 前面アプリ |
 | `RELAY_DISABLE_PRIVATE_HITTEST=1` | 要素のタッチ位置の確認 |
 | `RELAY_DISABLE_PRIVATE_OPEN=1` | URL を開く |
+
+## tvOS シミュレータで使う API
+
+前面アプリ、文字入力と `clear`、キーボードのフォーカス、表示の ID と大きさ、URL を開く経路は既存の XCTest SPI を使います。表示の向きは横向き固定です。`XCUIScreen.main` を使い、`traits` の integrated ビットは参照しません。tvOS での `hittable` はタッチ位置を判定できないためエラーになります。リモコンは公開 API の `XCUIRemote.shared.press` を使います。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
 
 ## 一覧
 

@@ -9,7 +9,7 @@ relay の起動・停止、接続先の選択、並列セッション、sandbox 
 ```sh
 relay start --background --device "iPhone 17 Pro"
 # relay: started relay start in the background (pid 12345, log: ~/.relay/logs/start-<時刻>-8100.log)
-# relay: using iPhone 17 Pro (...) <SIM_UDID> (--device; the newest iOS of ...)
+# relay: using iPhone 17 Pro (...) <SIM_UDID> (--device; the newest runtime of ...)
 # relay: building runner (log: ...)            ← 進行状況（ログの relay: の行）は標準エラーに出ます
 # relay: launching runner on <SIM_UDID> (log: ...)
 # ready: http://127.0.0.1:8100/                ← ここから標準出力
@@ -315,21 +315,21 @@ relay: warning: no session selected; using <パス>, while sessions <名前> are
 
 使用中の端末を `--udid` や `--device` で指定すると、使っているセッション・PID・止め方を示し、終了コード `1` で終わります。別の端末へは移りません。
 
-`--udid` も `--device` もない場合は、ほかの `relay start` が使用中の端末を候補から外し、次の順で選びます。
+`--udid` も `--device` もない場合は、ほかの `relay start` が使用中の端末と tvOS シミュレータを候補から外し、次の順で選びます。tvOS シミュレータを使うには `--udid` か `--device` を指定します。
 
 | 空いている候補 | 選び方 |
 | --- | --- |
 | 接続中の実機が 1 台 | その実機を選びます。 |
-| 接続中の実機がなく、起動中のシミュレータが 1 台 | そのシミュレータを選びます。 |
+| 接続中の実機がなく、起動中の iOS シミュレータが 1 台 | そのシミュレータを選びます。 |
 | 接続中の実機が複数 | 候補付きのエラーになります。 |
-| 起動中のシミュレータが複数、セッションなし | 候補付きのエラーになります。 |
-| 起動中のシミュレータが複数、セッション付き | iOS の新しい順、名前の大文字小文字を無視した順、UDID の順で先頭を選びます。 |
+| 起動中の iOS シミュレータが複数、セッションなし | 候補付きのエラーになります。 |
+| 起動中の iOS シミュレータが複数、セッション付き | iOS の新しい順、名前の大文字小文字を無視した順、UDID の順で先頭を選びます。 |
 | 空きがない | 使用中の端末とその持ち主も示すエラーになります。 |
 
 セッション付きは `--session` または `$RELAY_SESSION` による指定です。シミュレータが複数の場合は、次のように選び方を表示します。
 
 ```text
-the first of 3 free booted simulators (newest iOS, then name), for session <名前>
+the first of 3 free booted simulators (newest runtime, then name), for session <名前>
 ```
 
 端末のロックを取る直前に、ほぼ同時に起動した別の `relay start` に取られたときは、次の文を出し、その端末を使用中に加えて選び直します。候補の数まで繰り返し、空きがなくなればエラーです。

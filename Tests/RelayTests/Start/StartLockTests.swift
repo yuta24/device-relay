@@ -154,7 +154,7 @@ struct AutoSelectRaceTests {
       )
     } throws: { error in
       let message = "\(error)"
-      return error is SetupError && message.contains("no booted iOS simulator") && message.contains("SIM-B") && message.contains("session y")
+      return error is SetupError && message.contains("no booted simulator") && message.contains("SIM-B") && message.contains("session y")
     }
     #expect(claims.all == ["SIM-A"])
   }
@@ -171,7 +171,7 @@ struct AutoSelectRaceTests {
       )
     } throws: { error in
       let message = "\(error)"
-      return error is SetupError && message.contains("no booted iOS simulator") && message.contains("in use by another relay start")
+      return error is SetupError && message.contains("no booted simulator") && message.contains("in use by another relay start")
         && message.contains("iPhone A") && message.contains("session z, relay start pid 7")
     }
     #expect(claims.all == ["SIM-A"])
@@ -225,7 +225,7 @@ struct AutoSelectRaceTests {
     // Newest iOS first, then the name without case, then the UDID.
     #expect(selection.device.udid == "SIM-1")
     #expect(selection.isAutomatic)
-    #expect(selection.reason == "the first of 4 free booted simulators (newest iOS, then name), for session race1")
+    #expect(selection.reason == "the first of 4 free booted simulators (newest runtime, then name), for session race1")
     // A device in use is not among them.
     #expect(try DeviceSelector.select(from: devices, udid: nil, name: nil, inUse: ["SIM-1": "x"], session: "race1").device.udid == "SIM-2")
     // Without a session it stays an error.
@@ -261,7 +261,7 @@ struct AutoSelectRaceTests {
     #expect {
       _ = try prepare(StartOptions(simulator: true, session: "race3"), sims: sims, home: home, info: Recorder(),
                       inUse: { StartLock.devicesInUse($0, home: home) }, claim: { _ in Issue.record("nothing to claim") })
-    } throws: { "\($0)".contains("no booted iOS simulator") }
+    } throws: { "\($0)".contains("no booted simulator") }
   }
 
   @Test func theErrorShowsLikeTheOldOne() {

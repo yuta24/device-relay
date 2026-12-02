@@ -11,6 +11,22 @@ struct RunnerLauncherTests {
                           "-destination", "id=SIM", "-derivedDataPath", derivedData.path])
   }
 
+  @Test func simulatorBuildsUseTheirOwnSchemeAndSDK() {
+    let ios = RunnerBuildTarget(platform: .iOS, simulator: true)
+    let tvos = RunnerBuildTarget(platform: .tvOS, simulator: true)
+    #expect(ios.sdk == "iphonesimulator" && ios.scheme == "RelayRunner" && ios.derivedDataName == "DerivedData-sim")
+    #expect(tvos.sdk == "appletvsimulator" && tvos.scheme == "RelayRunnerTV" && tvos.derivedDataName == "DerivedData-tvos-sim")
+    #expect(RunnerBuildTarget(platform: .iOS, simulator: false).sdk == "iphoneos")
+    let iosRun = XCTestRunFile(url: URL(fileURLWithPath: "/Build/Products/RelayRunner_iphonesimulator27.2-arm64.xctestrun"),
+                               modified: Date(timeIntervalSinceReferenceDate: 200))
+    let tvosRun = XCTestRunFile(url: URL(fileURLWithPath: "/Build/Products/RelayRunnerTV_appletvsimulator27.2-arm64.xctestrun"),
+                                modified: Date(timeIntervalSinceReferenceDate: 100))
+    #expect(XCTestRunSelection.sdkPlatform(ofFileNamed: tvosRun.url.lastPathComponent) == "-appletvsimulator")
+    #expect(XCTestRunSelection.built([iosRun, tvosRun], since: Date(timeIntervalSinceReferenceDate: 0), platform: tvos.sdk) == tvosRun.url)
+    #expect(XCTestRunSelection.reusable([iosRun, tvosRun], platform: tvos.sdk, sdkVersion: "27.2") == .reuse(tvosRun.url))
+    #expect(XCTestRunSelection.reusable([iosRun], platform: tvos.sdk, sdkVersion: "27.2") == XCTestRunSelection.Reuse.none)
+  }
+
   @Test func parsesReadyLine() {
     let line = "RELAY_RUNNER_READY port=8100 addresses=en0=192.168.1.5,utun3=fd00::1"
     #expect(RunnerLauncher.parseReadyLine(line) == ["192.168.1.5", "fd00::1"])

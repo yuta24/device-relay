@@ -406,6 +406,27 @@ struct LogTargetTests {
     #expect(throws: LogFailure.self) { try LogTarget.resolve(LogTargetOptions(session: "b"), tools: tools) }
   }
 
+  @Test func logsAndCrashesRefusePhysicalAppleTVBeforeAccessingIt() throws {
+    let output = CapturedOutput()
+    var tools = fakeLogTools(home: try temporaryHome(), output: output, run: { _, args, _, _, _ in
+      Issue.record("unexpected log collection: \(args)")
+      return LogToolExit(status: 1)
+    })
+    tools.commands.devicectlJSON = { args, _ in
+      #expect(args == ["list", "devices"])
+      return Data(#"{"result":{"devices":[{"identifier":"TV-1","hardwareProperties":{"platform":"tvOS"},"deviceProperties":{"name":"Apple TV"},"connectionProperties":{"tunnelState":"connected"}}]}}"#.utf8)
+    }
+    let target = LogTargetOptions(udid: "TV-1")
+    let reason = "Apple TV (TV-1): Physical Apple TV is unsupported; select a tvOS simulator"
+    #expect(DeviceLogs.run(LogsOptions(target: target), tools: tools) == RunnerExitCode.failure.rawValue)
+    #expect(output.object["code"] as? String == "device_unavailable")
+    #expect(output.object["error"] as? String == reason)
+    #expect(CrashReports.run(CrashesOptions(target: target), tools: tools) == RunnerExitCode.failure.rawValue)
+    #expect(output.objects.count == 2)
+    #expect(output.objects.last?["code"] as? String == "device_unavailable")
+    #expect(output.objects.last?["error"] as? String == reason)
+  }
+
   @Test func findsTheSimulatorOrTheDevice() throws {
     let tools = fakeLogTools(home: try temporaryHome())
     #expect(try LogTarget(udid: "sim-on").device(tools: tools).kind == .simulator)

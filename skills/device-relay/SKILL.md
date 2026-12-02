@@ -1,11 +1,11 @@
 ---
 name: device-relay
-description: Drive iOS simulators and physical devices with the relay CLI (device-relay) to check how an app really behaves. It can launch apps, take screenshots to see the screen, read the element tree, and tap, long-press, swipe, and type, with nothing embedded in the app. Use when verifying an iOS app change on a simulator or device, when you need to know how a screen looks, when reproducing a UI bug, or when operating an iPhone app by touch or keyboard.
+description: Drive iOS devices and iOS or tvOS simulators with the relay CLI (device-relay) to check how an app really behaves. It can launch apps, take screenshots to see the screen, read the element tree, and tap, long-press, swipe, and type, with nothing embedded in the app. Use when verifying an iOS or tvOS app change, when you need to know how a screen looks, when reproducing a UI bug, or when operating an iPhone app by touch or keyboard.
 ---
 
 # device-relay
 
-`relay` controls iOS simulators and physical devices through a long-running XCTest runner; apps need no changes.
+`relay` controls iOS devices and iOS or tvOS simulators through a long-running XCTest runner; apps need no changes.
 Details: topic files in `references/` (index: [reference.md](reference.md)); read as needed.
 
 ## Before you start
@@ -18,7 +18,7 @@ Details: topic files in `references/` (index: [reference.md](reference.md)); rea
 
 ```sh
 relay status  # 0: a runner answers, use it. 3: none. 4: token rejected
-relay devices  # NAME, UDID, KIND, OS, STATE
+relay devices  # NAME, UDID, KIND, PLATFORM, OS, STATE
 relay start --background --device "<name>"  # or --udid; --os narrows. Note the pid: it prints
 relay launch <bundle-id>  # not installed? relay install <path>
 relay screenshot --scale 1  # prints a path; read it as an image
@@ -32,6 +32,14 @@ relay stop  # when done, if you started it
 - The first start builds the runner: give it a long timeout (up to 30 min).
 - `waiting for another relay start's build` is not a failure: wait. If start exits 1 as another is starting on that port, wait for `relay status` to exit 0 and use that runner.
 - If start fails, read the log tail it prints before acting ([troubleshooting](references/troubleshooting.md)).
+
+## Apple TV Simulator
+
+Choose a `tvOS` simulator by UDID. Start with `relay start --background --simulator --udid <UDID>`. Physical Apple TV is unsupported.
+
+Use `screenshot`, `source`, `foreground`, `find --onscreen`, `wait --stable`, `launch`, and `terminate` to observe and navigate. Send `button up|down|left|right|select|menu|playPause|home` one at a time. Observe `hasFocus` in `source` after each move. After `button home`, use `foreground` to check for `com.apple.HeadBoard` or the fallback `com.apple.PineBoard`. To type, focus a field and press `select` to open the keyboard. Then use `type` or `type --clear`.
+
+`tap`, `press`, `swipe`, `pinch`, `adjust`, `key`, `orientation`, `hinge`, `find --scroll`, and `type --key` are iOS-only. Touch hit testing (`find --hittable`) is unavailable on tvOS.
 
 ## Rules
 
@@ -68,7 +76,7 @@ relay stop  # when done, if you started it
   - `element_not_found`: wait with `--timeout`, check `relay foreground`, real values with `relay find --type …`
   - `element_ambiguous`: add `--type` or `--index` (waiting won't help)
   - `element_not_hittable`: `offscreen` → `--scroll`; `disabled` → do the prior step; `emptyFrame` → observe again
-  - `no_keyboard_focus`: tap the text field, resend
+  - `no_keyboard_focus`: tap the field on iOS. On tvOS, focus it and use `relay button select` to open the keyboard. Then resend.
   - `covered_by_other_app`: an alert etc. covers the app: `relay screenshot`, close it, resend
   - `app_not_installed`: check the bundle ID (case-sensitive) or `relay install <path>`
   - `point_offscreen` (7): re-read `screen` in `relay health`

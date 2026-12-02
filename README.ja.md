@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/yuta24/device-relay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yuta24/device-relay/actions/workflows/ci.yml?query=branch%3Amain)
 
-Mac から iOS のシミュレータや実機を操作する CLI です。人もスクリプトもコーディングエージェントも使え、対象アプリには何も組み込みません。
+Mac から iOS の実機と iOS・tvOS のシミュレータを操作する CLI です。人もスクリプトもコーディングエージェントも使え、対象アプリには何も組み込みません。
 
 ## 概要
 
@@ -21,7 +21,8 @@ Mac から iOS のシミュレータや実機を操作する CLI です。人も
 - macOS 26 以上と Xcode 26 以上（Xcode 27 で動作確認。CI は Xcode 26 と 27）
 - Intel Mac：x86_64 のパッケージも配布していますが、ビルドしているだけで、Intel Mac では確かめていません。Xcode 26 のサポートをやめるときに一緒に外します（[docs/development.md](docs/development.md#intel-macx86_64)）
 - **iOS 17.0 以上**（CoreDevice トンネルを前提とします。デプロイメントターゲットは 17.0）
-- 実機の場合
+- **tvOS シミュレータ 17.0 以上**。Xcode に tvOS ランタイムが必要です（tvOS 27.2 で動作確認）
+- iOS 実機の場合
   - Apple Development 証明書（Xcode > Settings > Accounts でサインインして作成）。Team ID は証明書から自動で検出します
   - 端末側で「デベロッパモード」と「UI オートメーション」が有効になっていること
   - Mac とペアリング済みで、USB または同じネットワーク経由で CoreDevice 接続できること
@@ -107,8 +108,8 @@ relay screenshot           # 操作（docs/cli.md の「CLI から操作する�
 relay stop                 # ランナーを止める（relay が boot したシミュレータも shutdown）
 ```
 
-- 同じ名前のシミュレータが iOS のランタイムごとにあっても、`--device` は最も新しい iOS のものを選び、`relay: using …` に OS つきで表示します。古い iOS で試すときは `--os 26.5` のように絞ります（「[端末の選択](docs/setup.md#端末の選択relay-devices)」）。
-- すでに起動しているシミュレータを使うなら `relay start --background --simulator` でも構いません。実機が接続されていても、シミュレータの中から選びます。
+- 同じ名前のシミュレータが複数のランタイムにあると、`--device` は最も新しいランタイムのものを選び、`relay: using …` に OS つきで表示します。古い iOS で試すときは `--os 26.5` のように絞ります（「[端末の選択](docs/setup.md#端末の選択relay-devices)」）。
+- `relay start --background --simulator` は起動中の iOS シミュレータから自動で選びます。Apple TV シミュレータは `--udid` または `--device` で指定します。
 - `--udid` / `--device` / `--simulator` を付けずに `relay start` すると、接続中の実機があればそれを優先します。実機は署名や UI オートメーションの準備が要るので、「[実機](docs/device.md#実機)」の手順を済ませてから使ってください。
 
 エージェントや CI、スクリプトからは、`relay start --background` → 操作 → `relay stop` が基本の流れです（「[バックグラウンドで動かす](docs/sessions.md#バックグラウンドで動かすrelay-start---background--status--stop)」）。人が手元で見ながら使うときは、`relay start`（フォアグラウンド。Ctrl-C で停止）でもかまいません。
@@ -129,6 +130,14 @@ relay screenshot --scale 1                            # 1 px = 1 pt に縮小し
 - 座標で操作する場合は、前面アプリの表示の向きでのポイント単位です（[docs/screen.md](docs/screen.md)）。
 - `relay` を使わずに、`curl` などから HTTP で直接操作することもできます。トークンは `~/.relay/runner.json` にあります（[docs/http-api.md](docs/http-api.md)）。
 - 要素の指定方法（`--id`・`--label`・`--type`・`--index`）と待ち方は [docs/elements.md](docs/elements.md) にあります。
+
+## Apple TV シミュレータ
+
+`relay devices` で Apple TV シミュレータの UDID を調べ、`relay start --background --simulator --udid <UDID>` で起動します。スクリーンショット、要素ツリー、タッチ位置を判定しない `find`、前面アプリ、画面の静止待ち、アプリの起動と終了、登録済み URL を開く操作に対応します。Apple TV の実機は未対応です。
+
+`relay button` で `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送れます。押したあとのフォーカスは `relay source` の `hasFocus` で確かめます。文字を入力するには入力欄にフォーカスを移し、`select` でキーボードを開いてから `relay type` を使います。Home は押し終えると応答するので、ホーム画面への切り替わりは `relay foreground` で確認できます。
+
+タッチ、スクロール探索、スライダー・ピッカー、特殊キー、向きの変更、ヒンジは iOS 用です。[tvOS のエンドポイントの詳細](docs/http-api.md#tvos-シミュレータ)
 
 ## 実機の準備（要点）
 

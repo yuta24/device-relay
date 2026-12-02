@@ -18,6 +18,8 @@
 | `children` | 子要素の配列 |
 | `truncated` | `maxDepth` で子要素を省いた要素にだけ付きます（`true`） |
 
+Apple TV シミュレータでは `relay button right` などでフォーカスを動かし、`relay source` の `hasFocus: true` で移動先を確認できます。入力欄を `select` してキーボードを開くと、編集中の要素に `hasKeyboardFocus: true` が付きます。`/find` では `onscreen: true` で画面内を絞れます。`hittable: true` はタッチの hit test に依存するため、tvOS では `422 hit_test_unavailable` を返します。`filter=interactive` は表示範囲と要素の種類で絞り込みます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
+
 実機の計算機での出力の抜粋（`children` の中身を省略。キーはソート順です）:
 
 ```json
