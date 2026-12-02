@@ -90,7 +90,7 @@ relay のバージョンと、元がチェックアウトならそのコミッ�
 ### コピー時にビルドする
 
 `relay runner install --build` は、コピー後にシミュレータ用の `build-for-testing` を行います。
-ビルド先は `generic/platform=iOS Simulator` です。
+既定は `generic/platform=iOS Simulator` です。`relay runner install --build --platform tvOS` は `RelayRunnerTV` スキームを `generic/platform=tvOS Simulator` 向けに事前ビルドします。
 
 「[ランナーの版（ソースのハッシュ）](#ランナーの版ソースのハッシュ)」の記録も書くので、ソースが同じなら初回の `relay start` はそのビルドを使い回し、ビルドを省きます。
 
@@ -146,6 +146,8 @@ DerivedData は Runner プロジェクトごとに分けるので、別のソー
 | `relay runner install` したもの | `~/.relay/build/installed` です。 |
 | それ以外 | `~/.relay/build/<ディレクトリ名>-<パスのハッシュ>` です。 |
 
+同じプロジェクトの中で iOS シミュレータ用は `DerivedData-sim`、iOS 実機用は `DerivedData-device`、tvOS シミュレータ用は `DerivedData-tvos-sim` に分けます。
+
 Xcode ごとには分けません。`DEVELOPER_DIR` で Xcode を切り替えてビルドすると、SDK のバージョン入りの `.xctestrun` が並びます。
 名前の例は `RelayRunner_iphonesimulator27.2-….xctestrun` です。
 
@@ -155,7 +157,7 @@ Xcode ごとには分けません。`DEVELOPER_DIR` で Xcode を切り替えて
 使い回すときは、最後のビルドのもの、つまり更新日時が最も新しいものを使います。
 
 名前の SDK バージョンが今の Xcode の SDK と違えば、`… is not for this Xcode's … SDK …; rebuilding` と出して再ビルドします。
-SDK は `xcrun --sdk iphonesimulator|iphoneos --show-sdk-version` で確認します。
+SDK は `xcrun --sdk <SDK> --show-sdk-version`（`iphonesimulator`、`iphoneos`、`appletvsimulator`） で確認します。
 
 SDK のバージョンが取れないときや、名前から読めないときは、そのまま使い回します。
 
@@ -233,7 +235,8 @@ runner.json には期待する版を `runner` に保存します。
 
 ## 端末の選択（relay devices）
 
-`relay devices` は、実機と iOS シミュレータの名前、UDID、種類、OS、状態を一覧表示します。
+`relay devices` は、実機と iOS・tvOS シミュレータの名前、UDID、種類、プラットフォーム、OS、状態を一覧表示します。
+Apple TV 実機は `unsupported`（JSON は `supported: false`）と表示され、自動選択の候補から外れます。明示的に選んだ場合も起動できません。
 実機は `xcrun devicectl list devices`、シミュレータは `xcrun simctl list devices` で取得します。
 
 `--json` で JSON の配列を出します。
@@ -244,10 +247,10 @@ runner.json には期待する版を `runner` に保存します。
 `--json` の stdout は従来どおりシミュレータの JSON 配列で、終了コードは 0 です。シミュレータの一覧も取得できない場合は、従来どおりコマンドが失敗します。
 
 ```
-NAME           UDID                                  KIND       OS          STATE
-Test Phone     00000000-0000000000000000             device     iOS 26.7.1  connected
-iPhone 17 Pro  11111111-1111-1111-1111-111111111111  simulator  iOS 27.0    booted
-iPhone 17      22222222-2222-2222-2222-222222222222  simulator  iOS 27.0    shutdown
+NAME           UDID                                  KIND       PLATFORM  OS          STATE
+Test Phone     00000000-0000000000000000              device     iOS       iOS 26.7.1  connected
+iPhone 17 Pro  11111111-1111-1111-1111-111111111111  simulator  iOS       iOS 27.0    booted
+Apple TV 4K    22222222-2222-2222-2222-222222222222  simulator  tvOS      tvOS 27.2   shutdown
 ```
 
 ### 起動・確認する端末の決め方
@@ -260,26 +263,26 @@ iPhone 17      22222222-2222-2222-2222-222222222222  simulator  iOS 27.0    shut
 | 1 | `--udid <UDID>` | 指定した UDID の端末です。 |
 | 2 | `--device <名前>` | 大文字小文字を無視して名前が完全一致する端末です。 |
 | 3 | どちらも指定しない | 接続中の実機が 1 台だけなら、それを使います。 |
-| 3 | どちらも指定せず、実機がない | 起動中のシミュレータが 1 台だけなら、それを使います。 |
+| 3 | どちらも指定せず、対象の実機がない | 起動中の iOS シミュレータが 1 台だけなら、それを使います。 |
 
-自動選択で候補が複数、または 0 台なら、候補一覧つきでエラーにします。
+自動選択で候補が複数、または 0 台なら、候補一覧つきでエラーにします。tvOS シミュレータは `--udid` か `--device` で指定します。起動中のシミュレータが tvOS のみの場合は、名前と UDID を示して指定を求めます。
 
 `--device <名前>` で同じ名前が複数ある場合は、ランタイム違いのシミュレータなどを次の順に選びます。
 
 | 確認順 | 条件 | 結果 |
 | --- | --- | --- |
 | 1 | 接続中・起動中のものが 1 つだけある | その端末を使います。 |
-| 2 | 候補がすべてシミュレータ | 最も新しい iOS のものを使います。 |
-| 3 | 実機とシミュレータが混在、同名の実機が複数、または最新 iOS のシミュレータが複数 | 候補つきでエラーにします。 |
+| 2 | 候補がすべてシミュレータ | 最も新しいランタイムのものを使います。 |
+| 3 | 実機とシミュレータが混在、同名の実機が複数、または最新ランタイムのシミュレータが複数 | 候補つきでエラーにします。 |
 
 2 の候補は、起動中のものがあればその中、なければすべてです。
-iOS のバージョンは数値で比べるので、`26.10` は `26.5` より新しいと判定します。
+OS のバージョンは数値で比べるので、`26.10` は `26.5` より新しいと判定します。
 実機は OS で推測しません。エラーの場合は `--simulator` か `--udid` で選びます。
 
-同名のシミュレータから最新の iOS を選ぶと、次のように表示します。
+同名のシミュレータから最新のランタイムを選ぶと、次のように表示します。
 
 ```text
-relay: using iPhone 17 Pro (iPhone 17 Pro, iOS 27.0, simulator, shutdown) <SIM_UDID> (--device; the newest iOS of 3 simulators named "iPhone 17 Pro")
+relay: using iPhone 17 Pro (iPhone 17 Pro, iOS 27.0, simulator, shutdown) <SIM_UDID> (--device; the newest runtime of 3 simulators named "iPhone 17 Pro")
 ```
 
 ### シミュレータだけから選ぶ
@@ -288,13 +291,13 @@ relay: using iPhone 17 Pro (iPhone 17 Pro, iOS 27.0, simulator, shutdown) <SIM_U
 実機が接続されていても、`--device` で同じ名前の実機があっても、シミュレータを選びます。
 `--udid` / `--device` とも、自動選択とも組み合わせられます。
 
-`--device` なしで選ぶ場合の結果は、次のとおりです。
+端末を指定せず `--simulator` を使う場合、起動中の iOS シミュレータから選びます。
 
-| 起動中のシミュレータ | 結果 |
+| 起動中の iOS シミュレータ | 結果 |
 | --- | --- |
 | 1 台 | そのシミュレータを使います。 |
 | 複数 | 候補つきでエラーにします。 |
-| 0 台 | 新しい iOS のものから順に候補を示し、`--device <名前>` で選ぶようエラーで案内します。 |
+| 0 台 | 候補を示し、`--udid` または `--device` で選ぶようエラーで案内します。 |
 
 どのシミュレータを使うかは、iPhone か iPad か、画面の大きさによってスクリーンショットや座標に関わります。
 そのため、勝手に選んで boot はしません。
@@ -324,7 +327,7 @@ CoreDevice が応答しないときの待ちや、`Timed out waiting for CoreDev
 候補が見つからないときのエラーにも実機は並びません。表示例は次のとおりです。
 
 ```text
-0 booted simulator(s), … iOS simulator(s) (devices not listed: --udid is a simulator)
+0 booted simulator(s), … installed simulator(s) (iOS or tvOS) (devices not listed: --udid is a simulator)
 ```
 
 `--device <名前>` だけでは、同じ名前の実機があるかを確かめるために devicectl を呼びます。
@@ -378,7 +381,7 @@ relay や取り出し元とバージョン・コミットが違う場合、ま�
 ### 端末の選択と使用状況
 
 `relay doctor` は、端末一覧と、同じオプションの `relay start` が使う端末を確認します。
-`--udid` / `--device` がなければ自動選択の結果です。
+`--udid` / `--device` がなければ自動選択の結果です。tvOS シミュレータは明示的に指定したときに確認します。
 
 自動選択で実機になる場合は、シミュレータで試すなら `--simulator` か `--device <シミュレータ名>` を付けるよう、! で知らせます。
 
@@ -389,7 +392,7 @@ relay や取り出し元とバージョン・コミットが違う場合、ま�
 `--udid` / `--device` で指定した端末が使用中なら、target を ✗ にします。
 `relay stop --session <名前>` などの止め方か、別の端末を指定するよう案内し、その端末の残りの確認は続けます。
 
-`relay doctor` はセッションを持たないので、空いている起動中のシミュレータが複数あっても 1 台には決めません。
+`relay doctor` はセッションを持たないので、空いている起動中の iOS シミュレータが複数あっても 1 台には決めません。
 `relay start --session` なら選びます。使用中でない候補が 1 台もなければ、target は ! です。
 
 ### 端末・署名・バンドル ID の確認
@@ -434,7 +437,7 @@ OS に `Operation not permitted` で拒否されたら、エージェントな�
 キーは辞書順で、人向けの ✓ / ✗ / ! の行は出しません。終了コードは同じで、✗ があれば `1`、なければ `0` です。
 
 ```json
-{"checks":[{"detail":"0.11.0","fix":null,"name":"relay","section":"Host","status":"ok"},{"detail":"no booted iOS simulator (--simulator); pass --device <name> to boot one","fix":"relay devices lists the simulators; …","name":"target","section":"Devices","status":"warning"}],"ok":true,"problems":0,"warnings":1}
+{"checks":[{"detail":"0.11.0","fix":null,"name":"relay","section":"Host","status":"ok"},{"detail":"no booted simulator (--simulator); pass --device <name> to boot one","fix":"relay devices lists the simulators; relay doctor --udid <UDID> or --device <name> checks an explicit target","name":"target","section":"Devices","status":"warning"}],"ok":true,"problems":0,"warnings":1}
 ```
 
 | キー | 内容 |
@@ -477,7 +480,7 @@ OS に `Operation not permitted` で拒否されたら、エージェントな�
 ```sh
 relay start --device "iPhone 17 Pro"   # 停止中なら boot し、終了時に shutdown
 # relay: runner project: <展開したディレクトリ> (from relay executable)
-# relay: using iPhone 17 Pro (iPhone 17 Pro, iOS 27.0, simulator, shutdown) <SIM_UDID> (--device; the newest iOS of 3 simulators named "iPhone 17 Pro")
+# relay: using iPhone 17 Pro (iPhone 17 Pro, iOS 27.0, simulator, shutdown) <SIM_UDID> (--device; the newest runtime of 3 simulators named "iPhone 17 Pro")
 # relay: booting simulator iPhone 17 Pro (<SIM_UDID>); it is shut down when relay exits
 # relay: building runner from sources <ハッシュ 12 桁> (log: ~/.relay/logs/build-<時刻>-8100.log)   ← 初回、ソースが変わったとき、--rebuild 指定時
 #        （使い回すときは relay: reusing RelayRunner_iphonesimulator27.2-….xctestrun (runner sources <ハッシュ 12 桁>)）

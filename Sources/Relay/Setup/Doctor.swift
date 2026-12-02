@@ -45,9 +45,9 @@ enum Doctor {
     do {
       let (devices, warnings) = try DeviceList.load(commands, udid: options.udid, simulator: options.simulator)
       let held = inUse?(devices) ?? StartLock.holdersInUse(devices, home: home)
-      let active = devices.filter(\.isActive)
+      let active = devices.filter { $0.isSupported && $0.isActive }
       let connected = active.filter { $0.kind == .device }.count
-      let simulators = "\(active.count - connected) booted simulator(s), \(devices.filter { $0.kind == .simulator && $0.isAvailable }.count) iOS simulator(s)"
+      let simulators = "\(active.count - connected) booted simulator(s), \(devices.filter { $0.kind == .simulator && $0.isAvailable }.count) installed simulator(s) (iOS or tvOS)"
       if let reason = DeviceList.devicectlSkipReason(udid: options.udid, simulator: options.simulator, simulators: devices) {
         deviceChecks.append(.ok("devices", "\(simulators) (devices not listed: \(reason))"))
       } else {
@@ -55,8 +55,10 @@ enum Doctor {
       }
       deviceChecks += warnings.map { .warning("devicectl", $0, fix: "check that Xcode 26 or later is selected (xcode-select -p)") }
       // Candidates another relay start holds: the automatic choice below leaves them out, as relay start does.
+      let automatic = options.udid == nil && options.device == nil
       let busy = devices.filter {
-        held[$0.udid.uppercased()] != nil && $0.isActive && (!options.simulator || $0.kind == .simulator) && (options.os.map($0.matches(os:)) ?? true)
+        held[$0.udid.uppercased()] != nil && $0.isActive && (automatic ? $0.canSelectAutomatically : $0.isSupported)
+          && (!options.simulator || $0.kind == .simulator) && (options.os.map($0.matches(os:)) ?? true)
       }
       if !busy.isEmpty {
         deviceChecks.append(.ok("in use", busy.map { "\($0.summary) (\(held[$0.udid.uppercased()]?.summary ?? "in use"))" }.joined(separator: ", ")
@@ -76,7 +78,7 @@ enum Doctor {
         } else if device.kind == .device {
           // A device needs signing and UI Automation; people trying relay out usually want a simulator.
           deviceChecks.append(.warning("target", "\(device.summary) (relay start without --udid/--device would use it: \(selection.reason))",
-                                       fix: "to try a simulator first, pass --simulator (a booted one) or --device <simulator name>"))
+                                       fix: "to try a simulator first, pass --simulator (a booted iOS simulator) or --device <simulator name>"))
         } else {
           deviceChecks.append(.ok("target", "\(device.summary) (relay start without --udid/--device would use it: \(selection.reason))"))
         }
@@ -86,13 +88,13 @@ enum Doctor {
         var firstLine = message.split(separator: "\n").first.map { String($0.hasSuffix(":") ? $0.dropLast() : $0) } ?? ""
         // Only the automatic choice's error lists the devices another relay start holds; here that list is
         // the "in use" line above. A named device that is not found has nothing to do with them.
-        if !busy.isEmpty, options.udid == nil, options.device == nil {
+        if !busy.isEmpty, automatic {
           firstLine += "; \(busy.count) in use by another relay start (see the in use line)"
         }
         // Without --udid/--device nothing is wrong yet: relay start can still be told which one to use.
-        deviceChecks.append(options.udid == nil && options.device == nil
+        deviceChecks.append(automatic
           ? .warning("target", firstLine, fix: options.simulator
-            ? "relay devices lists the simulators; relay doctor --device <name> checks the one relay start would boot"
+            ? "relay devices lists the simulators; relay doctor --udid <UDID> or --device <name> checks an explicit target"
             : "pass --udid or --device to relay start (relay devices lists them)")
           : .problem("target", firstLine, fix: "pick one from relay devices and pass its --udid"))
       }

@@ -279,6 +279,8 @@ CLIの工程マーカーは250ミリ秒ごとに読み取るため、時刻と�
 認証トークンとして取得した値や、ログの生成トークン・Authorizationヘッダは保存前に伏せます。
 画面操作・実機・署名公証は検証対象外です。
 
+CI は iOS のスモークテストとその診断の保存の後、Xcode 27 で `RelayRunnerTV` スキームの `build-for-testing` を実行します。実行先は `generic/platform=tvOS Simulator` で、端末の作成や起動は行いません。iOS のスモークテストが失敗した場合も、ジョブがキャンセルされていなければ実行します。
+
 ## ランナーを手動で起動する
 
 手動で起動する場合（リポジトリのルートで）:
@@ -304,6 +306,8 @@ xcodebuild build-for-testing -project Runner/RelayRunner.xcodeproj -scheme Relay
 xcodebuild の出力に `RELAY_RUNNER_READY port=8100 addresses=en0=…,utun3=…` が出たら待ち受け開始です。シミュレータでは `127.0.0.1` だけで待ち受けるので `addresses=lo0=127.0.0.1` になり、`http://127.0.0.1:<port>/` で接続します（Mac の LAN 側のアドレスや `[::1]` では届きません。`localhost` は `127.0.0.1` に落ちて届きます）。`TEST_RUNNER_RELAY_RUNNER_TOKEN_SHA256` を渡さずに起動した場合は、ランナーがトークンを生成して `relay-runner: RELAY_RUNNER_TOKEN_SHA256 is not set; generated token: <token>` と 1 回だけ出力します。認証なしでは待ち受けません。自分で決めたトークンを使う場合は、そのトークンの SHA-256（hex 64 文字、例: `printf %s "$TOKEN" | shasum -a 256`）を渡します。64 文字の hex でない値を渡すと、ランナーは待ち受けずに失敗します。
 
 ## 検証用のホストアプリ
+
+`RelayRunnerTV` スキームのホストは、リモコンで選べるボタンと検索欄を並べた tvOS 用の画面です。`relay launch host` で開き、方向キーのあとで `source` の `hasFocus` を読みます。検索欄で `select` を押すと文字入力を試せます。以下は iOS 用のホストです。
 
 実機で他のアプリやデータに触れずに文字入力を試せるよう、RelayRunnerHost（`<接頭辞>.RelayRunnerHost`）に入力欄とラベルを置いています。ランナーの起動時に一緒にインストールされるので、`/launch`（`relay launch host`）で前面に出して使います。`relay start` はそのバンドル ID を runner.json の `hostBundleID` に書きます。
 

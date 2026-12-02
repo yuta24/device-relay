@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/yuta24/device-relay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yuta24/device-relay/actions/workflows/ci.yml?query=branch%3Amain)
 
-A CLI for driving iOS simulators and physical devices from a Mac — for people, scripts, and coding agents — with nothing embedded in the app under test.
+A CLI for driving iOS devices and iOS or tvOS simulators from a Mac — for people, scripts, and coding agents — with nothing embedded in the app under test.
 
 ## Overview
 
@@ -21,7 +21,8 @@ See [docs/design.md](docs/design.md) for how it works. Detailed documentation in
 - macOS 26 or later with Xcode 26 or later (tested with Xcode 27; CI runs Xcode 26 and 27)
 - Intel Macs: an x86_64 package is released, but it is only built, not tested on an Intel Mac. It will be dropped together with Xcode 26 support ([docs/development.md](docs/development.md#intel-macx86_64))
 - **iOS 17.0 or later** (relay relies on the CoreDevice tunnel; the deployment target is 17.0)
-- For a physical device:
+- **tvOS Simulator 17.0 or later** with the tvOS runtime installed in Xcode (verified on tvOS 27.2)
+- For a physical iOS device:
   - An Apple Development certificate (sign in under Xcode > Settings > Accounts to create one). The Team ID is detected from the certificate.
   - Developer Mode and UI Automation turned on on the device
   - The device paired with the Mac and reachable through CoreDevice, over USB or the same network
@@ -107,8 +108,8 @@ relay screenshot           # operate it (the section "CLI から操作する" of
 relay stop                 # stop the runner (and shut down a simulator relay booted)
 ```
 
-- When several iOS runtimes have a simulator with the same name, `--device` picks the one with the newest iOS and shows it, with its OS, in `relay: using …`. To try an older iOS, narrow it down with something like `--os 26.5` ("[端末の選択](docs/setup.md#端末の選択relay-devices)").
-- To use a simulator that is already booted, `relay start --background --simulator` works too. It chooses among simulators even when a device is connected.
+- When several runtimes have a simulator with the same name, `--device` picks the one with the newest runtime and shows it, with its OS, in `relay: using …`. To try an older runtime, narrow it down with something like `--os 26.5` ("[端末の選択](docs/setup.md#端末の選択relay-devices)").
+- `relay start --background --simulator` can automatically select an already booted iOS simulator. To use an Apple TV simulator, specify `--udid` or `--device`.
 - `relay start` without `--udid` / `--device` / `--simulator` prefers a connected physical device. A device needs signing and UI Automation set up, so follow the steps in "[実機](docs/device.md#実機)" first.
 
 From agents, CI, and scripts, the basic flow is `relay start --background`, then your operations, then `relay stop` ("[バックグラウンドで動かす](docs/sessions.md#バックグラウンドで動かすrelay-start---background--status--stop)"). When you are at the machine and watching, `relay start` in the foreground (stop with Ctrl-C) is fine too.
@@ -129,6 +130,14 @@ relay screenshot --scale 1                            # save a screenshot shrunk
 - Coordinates are in points, in the displayed orientation of the foreground app ([docs/screen.md](docs/screen.md)).
 - You can also skip `relay` and call the HTTP API directly with `curl` or similar. The token is in `~/.relay/runner.json` ([docs/http-api.md](docs/http-api.md)).
 - [docs/elements.md](docs/elements.md) covers how to select elements (`--id`, `--label`, `--type`, `--index`) and how to wait for them.
+
+## Apple TV Simulator
+
+Pick an Apple TV simulator UDID from `relay devices` and run `relay start --background --simulator --udid <UDID>`. The runner supports screenshots, element trees, `find` without touch hit testing, foreground and stability checks, app launch and termination, and opening registered URLs. Physical Apple TV is unsupported.
+
+Use `relay button` with `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, or `home`. Read `hasFocus` in `relay source` after each press. To type, focus a text field and press `select` to open its keyboard. `home` returns when the press completes. Check `relay foreground` for the transition to the Home Screen.
+
+Touch gestures, scroll searches, slider and picker adjustment, named keyboard keys, orientation changes, and hinge commands are iOS-only. [tvOS endpoint details](docs/http-api.md#tvos-シミュレータ)
 
 ## Preparing a physical device (summary)
 

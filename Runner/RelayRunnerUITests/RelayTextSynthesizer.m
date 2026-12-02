@@ -14,7 +14,7 @@
 @end
 
 @protocol RelayXCTextEventRecord <NSObject>
-- (instancetype)initWithName:(NSString *)name interfaceOrientation:(UIInterfaceOrientation)orientation;
+- (instancetype)initWithName:(NSString *)name interfaceOrientation:(NSInteger)orientation;
 - (void)addPointerEventPath:(id<RelayXCTextEventPath>)path;
 @end
 
@@ -113,9 +113,14 @@ static NSString *const RelayTextSynthesizerErrorDomain = @"RelayTextSynthesizer"
 + (void)synthesizePath:(id<RelayXCTextEventPath>)path
                   name:(NSString *)name
             completion:(void (^)(NSError *_Nullable))completion {
+#if TARGET_OS_TV
+    const NSInteger orientation = 1; // Portrait raw value, also used for coordinate-free text events on tvOS.
+#else
+    const NSInteger orientation = UIInterfaceOrientationPortrait;
+#endif
     id<RelayXCTextEventRecord> record = [(id<RelayXCTextEventRecord>)[NSClassFromString(@"XCSynthesizedEventRecord") alloc]
         initWithName:name
-        interfaceOrientation:UIInterfaceOrientationPortrait];
+        interfaceOrientation:orientation];
     [record addPointerEventPath:path];
 
     id<RelayXCTextEventSynthesizing> synthesizer = [(id<RelayXCTextDeviceEventSynthesizer>)XCUIDevice.sharedDevice eventSynthesizer];

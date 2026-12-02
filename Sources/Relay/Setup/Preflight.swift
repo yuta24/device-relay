@@ -54,13 +54,13 @@ enum DeviceChecks {
     if let major = device.osMajorVersion {
       checks.append(major >= minimumOSMajorVersion
         ? .ok("OS", device.os ?? "")
-        : .problem("OS", device.os ?? "", fix: "relay needs iOS \(minimumOSMajorVersion) or later (it reaches devices over the CoreDevice tunnel)"))
+        : .problem("OS", device.os ?? "", fix: "relay needs \(device.platform?.rawValue ?? "iOS") \(minimumOSMajorVersion) or later"))
     }
 
     guard device.kind == .device else {
       checks.append(device.isAvailable
         ? .ok("runtime", "installed")
-        : .problem("runtime", "unavailable", fix: "install the \(device.os ?? "iOS") runtime in Xcode > Settings > Components, or pick another simulator (relay devices)"))
+        : .problem("runtime", "unavailable", fix: "install the \(device.os ?? device.platform?.rawValue ?? "required") runtime in Xcode > Settings > Components, or pick another simulator (relay devices)"))
       checks.append(.ok("state", device.isBooted ? "booted" : "\(device.state); relay start boots it and shuts it down when it exits"))
       return checks
     }

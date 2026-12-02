@@ -26,6 +26,8 @@ enum RunnerErrorCode: String, CaseIterable {
   case notFound = "not_found"
   /// 405: the endpoint exists but not with this method.
   case methodNotAllowed = "method_not_allowed"
+  /// 422: the command or option isn't available on the runner's platform.
+  case unsupportedOnPlatform = "unsupported_on_platform"
   /// 422: no element matches the selector (or its `index` is out of range). Waiting may help.
   case elementNotFound = "element_not_found"
   /// 422: more than one element matches and no `index` was given. Waiting won't help.
@@ -99,6 +101,7 @@ enum RunnerError: Error, CustomStringConvertible {
   case touchUnreachable(String)
   case notFound
   case methodNotAllowed
+  case unsupportedOnPlatform(String)
   case internalError(String)
   /// A synthesized touch that failed or timed out (422).
   case touchFailed(String)
@@ -134,6 +137,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .missingField(let name): return "missing required field: \(name)"
     case .invalidField(let name), .pointOffscreen(let name), .touchModeRejected(let name): return "invalid field: \(name)"
     case .notFound: return "not found"
+    case .unsupportedOnPlatform(let message): return message
     case .methodNotAllowed: return "method not allowed"
     case .internalError(let message), .touchFailed(let message), .touchSynthesisError(let message),
          .actionFailed(let message), .touchUnreachable(let message), .displayUnknown(let message),
@@ -155,7 +159,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .methodNotAllowed: return 405
     case .internalError, .touchSynthesisError: return 500
     case .typingFailed(_, let status): return status
-    case .touchFailed, .actionFailed, .touchUnreachable, .noKeyboardFocus, .displayUnknown, .windowPositionUnknown,
+    case .unsupportedOnPlatform, .touchFailed, .actionFailed, .touchUnreachable, .noKeyboardFocus, .displayUnknown, .windowPositionUnknown,
          .hitTestUnavailable, .coveredByOtherApp, .elementNotResolved, .openFailed, .clearFailed, .notAdjustable, .adjustFailed: return 422
     }
   }
@@ -167,6 +171,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .touchModeRejected, .touchUnreachable: return .touchModeUnavailable
     case .notFound: return .notFound
     case .methodNotAllowed: return .methodNotAllowed
+    case .unsupportedOnPlatform: return .unsupportedOnPlatform
     case .internalError: return .internalError
     case .touchFailed, .touchSynthesisError: return .touchFailed
     case .typingFailed: return .typingFailed

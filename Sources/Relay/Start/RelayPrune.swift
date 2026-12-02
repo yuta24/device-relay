@@ -344,7 +344,7 @@ enum RelayPrune {
     var locks: [BuildLock] = []
     defer { locks.forEach { $0.release() } }
     // The two names `RunnerLauncher` builds into, which may not be there yet.
-    for derivedData in Set(derivedDataNames(in: directory) + ["DerivedData-sim", "DerivedData-device"]) {
+    for derivedData in Set(derivedDataNames(in: directory) + RunnerBuildTarget.allCases.map(\.derivedDataName)) {
       guard let lock = try? BuildLock(derivedData: directory.appendingPathComponent(derivedData, isDirectory: true), relayDirectory: relayDirectory),
             lock.tryExclusive() else { return nil }
       locks.append(lock)

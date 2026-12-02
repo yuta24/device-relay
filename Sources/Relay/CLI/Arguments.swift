@@ -533,7 +533,7 @@ enum Arguments {
     relay uninstall <BUNDLE_ID> [--session <NAME> | --runner <PATH> | --udid <UDID>]
     """),
     (["runner"], """
-    relay runner install [--project <PATH>] [--build [--verbose]]
+    relay runner install [--project <PATH>] [--build [--platform iOS|tvOS] [--verbose]]
     relay runner uninstall
     """),
     (["skill"], """
@@ -572,10 +572,11 @@ enum Arguments {
            it answers /health. The URL and a per-launch access token are saved to ~/.relay/runner.json
            (mode 0600) and removed on exit. Ctrl-C shuts the runner down.
            Without --udid or --device it uses the only connected device, else the only booted
-           simulator; --simulator leaves devices out (to try a simulator with a device connected), and
-           --os 27 or --os 26.5 keeps those whose OS version starts with it. --device picks, of
-           several with that name, the only connected or booted one, else the simulator with the
-           newest iOS, and prints which.
+           iOS simulator. For a tvOS simulator, pass --udid or --device.
+           --simulator leaves physical devices out, and --os 27 or --os 26.5 keeps those whose OS
+           version starts with it. If several devices have the same name, --device picks the only
+           connected or booted one, else the simulator with the newest runtime, and prints which.
+           Physical Apple TV is unsupported.
            A shut-down simulator named with --udid/--device is booted, and shut down again on exit.
            For devices, the Team ID defaults to teamID in ~/.relay/config.json, else the team of the
            Apple Development certificates in the keychain; the one used is saved there. The runner's
@@ -596,8 +597,8 @@ enum Arguments {
            takes a free port in 8101-8199. The other commands take --session or $RELAY_SESSION too,
            and never fall back to another runner. A device takes one runner: a device in use is an
            error when named, and left out when relay start picks one itself. With a session, of
-           several free booted simulators it takes the first (newest iOS, then name) rather than
-           asking which; one another start takes first is left out, and the choice is made again.
+           several free booted iOS simulators it takes the first by runtime version, then name.
+           If another start takes that simulator first, it is left out and the choice is made again.
   status   The check after relay start: shows the runner in runner.json (URL, device, relay start pid,
            start time), whether /ping answers, and the build it reports (relay version and runner
            source hash). Exits 0 if it does, 3 if there is no runner or it does not answer, 4 if it
@@ -621,7 +622,7 @@ enum Arguments {
   install  Installs an .app or .ipa on the runner's simulator or device (--session, --runner, as
            for relay logs) or on --udid, with simctl or devicectl and without the runner, and prints
            its bundle ID, name, and version as JSON. A simulator must be booted. An app built for the
-           other kind of device is refused before anything is sent. A running copy of the app quits.
+           wrong platform is refused before anything is sent. A running copy of the app quits.
            relay uninstall <bundle ID> removes an app (app_not_installed, exit 6, if it is not
            there); the runner's own apps are refused. To copy the runner, use relay runner install.
   runner   relay runner install copies the runner project to ~/.relay/runner, for a relay binary
@@ -629,7 +630,7 @@ enum Arguments {
            --help for details.
   skill    Installs the device-relay agent skill into .claude/skills of the current git repository
            (--global: ~/.claude/skills; relay skill --help for details).
-  devices  Lists devices (devicectl) and iOS simulators (simctl): name, UDID, kind, OS, and state.
+  devices  Lists devices and iOS/tvOS simulators: name, UDID, kind, platform, OS, and state.
            --os lists those of that OS version only.
   doctor   Checks Xcode, the runner project, the agent skill, signing, and the device relay start
            would use (with the same --udid, --device, --simulator, and --os), marking each ✓, ✗, or !

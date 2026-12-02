@@ -22,18 +22,29 @@
 | `POST /adjust` | `{"element":{"identifier":"volume"},"position":0.5}`、または `{"element":{"type":"pickerWheel","index":0},"pickerValue":"June"}`（`timeout`・`bundleId` は省略可） | スライダーの位置（0〜1）か、ピッカーのホイールの値を設定し、設定した後の値を返します。詳しくは下の「スライダーとピッカー（/adjust）」 |
 | `POST /type` | `{"text":"hello","keys":["return"],"bundleId":"com.apple.Preferences","clear":false}`（`keys`・`bundleId`・`clear` は省略可。`keys` か `clear: true` があれば `text` は省略・空文字でも可。`text` が文字列以外なら `keys` があっても 400） | キーボードのフォーカスがある要素への文字入力。`clear: true` なら先に入力欄を空にし（下の「入力欄を空にする（clear）」）、`text` の後に `keys` を順に送ります。対象の既定は前面アプリ |
 | `POST /key` | `{"key":"return","bundleId":"…"}`（bundleId は省略可） | 特殊キー（`return` / `delete` / `space`）を 1 つ送ります。それ以外のキー名は 400。詳しくは「文字入力と特殊キー」 |
-| `POST /button` | `{"name":"home"}`（`volumeUp` / `volumeDown` は実機のみ） | ハードウェアボタン。`home` は実機では画面下端からのスワイプで代用します（「[ホームと音量ボタン](device.md#ホームと音量ボタン)」を参照） |
+| `POST /button` | `{"name":"home"}` | iOS のハードウェアボタン、または tvOS のリモコン。`home` は実機では画面下端からのスワイプで代用します（「[ホームと音量ボタン](device.md#ホームと音量ボタン)」を参照） |
 | `GET /hinge` | – | Duo シミュレータの `angle`、`mechanicalAngle`、`display` を読む |
 | `POST /hinge` | `{"angle":90}` | 0〜180°の機械角度を確認し、表示が落ち着くまで待つ。応答は下の「ヒンジ」 |
-| `POST /orientation` | `{"orientation":"portrait\|portraitUpsideDown\|landscapeLeft\|landscapeRight"}` | 端末の姿勢を設定し、全端末で `ok`・`requested`・`orientation`・`screenChanged` を返す。画面方向の変化を最大 3 秒、その後の安定を最大 1 秒待つ（下の「向き」） |
+| `POST /orientation` | `{"orientation":"portrait\|portraitUpsideDown\|landscapeLeft\|landscapeRight"}` | iOS 端末の姿勢を設定し、 `ok`・`requested`・`orientation`・`screenChanged` を返す。画面方向の変化を最大 3 秒、その後の安定を最大 1 秒待つ（下の「向き」） |
 | `POST /launch` | `{"bundleId":"com.apple.Preferences"}` | アプリの起動・前面化（`activate()`）で、入っていないアプリの扱いは「[アプリの指定と起動](cli.md#アプリの指定と起動)」を参照してください。 |
-| `POST /open` | `{"url":"myapp://title/42","bundleId":"…"}`（`bundleId` は省略可） | URL を開きます。`bundleId` を省くと、システムが選ぶアプリ（`https://` なら Safari）で開きます。詳しくは下の「URL を開く（/open）」 |
+| `POST /open` | `{"url":"myapp://title/42","bundleId":"…"}`（`bundleId` は省略可） | URL を開きます。`bundleId` を省くと、システムが選ぶ登録済みのアプリで開きます。詳しくは下の「URL を開く（/open）」 |
 | `POST /terminate` | `{"bundleId":"com.apple.Preferences"}` | アプリの終了。終了するまで `/launch` と同じだけ待ちます |
 | `POST /shutdown` | – | ランナーを停止（テストメソッドから抜ける） |
 
 `/launch` は、アプリが前面になるまで XCTest のアプリの状態の待ち時間（60 秒、戻せないランナーでは 120 秒）まで待ってから応答します。
 
-**URL を開く（/open）**: `/open` は `url` を、`bundleId` があればそのアプリで、なければシステムが選ぶアプリで開き、前面アプリを返します（`{"ok":true,"foreground":{"bundleId":…,"pid":…,"source":…}}`。`foreground` は `/foreground` と同じ形）。
+### tvOS シミュレータ
+
+Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機は未対応です。
+
+- `POST /button` の `name` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` です。押下が完了すると `{"ok":true}` を返します。Home の画面遷移には数秒かかることがあるため、遷移先は `GET /foreground` で確認します。
+- `POST /type` は、入力欄を `select` して開いたキーボードに文字を送ります。`clear: true` は XCTest の文字・キー合成が使えるときに利用できます。
+- `POST /tap`、`/press`、`/swipe`、`/pinch`、`/adjust`、`/key`、`/orientation` と、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` です。`/find` の `scroll`、`/type` の空でない `keys`、`/button` の `volumeUp` / `volumeDown` も同じです。
+- `/find` の `hittable: true` は、タッチ位置の判定がリモコンのフォーカスを表さないため `422 hit_test_unavailable` です。`onscreen: true` で画面内を絞り、`/source` の `hasFocus` でフォーカスを確認できます。
+
+### URL を開く（/open）
+
+`/open` は `url` を、`bundleId` があればそのアプリで、なければシステムが選ぶアプリで開き、前面アプリを返します（`{"ok":true,"foreground":{"bundleId":…,"pid":…,"source":…}}`。`foreground` は `/foreground` と同じ形）。
 
 - `url` は絶対 URL（スキーム付き）で、パーセントエンコードした形で送ります。空白・制御文字・URL に使えない文字を含む値と、スキームのない値は `400`、`invalid_request` です。ランナーは URL を書き換えません。
 - URL を開くアプリが前面に来るまで、最大 5 秒待ってから応答します。`bundleId` があればそのアプリ、なければ送る前と違うアプリが前面に来た時点で応答します。前面のアプリ自身が開くときは前面が変わらないので、5 秒待ちます。
@@ -43,7 +54,9 @@
 
 確かめた環境: iPhone 17 シミュレータ（iOS 27.2、Xcode 27.2）、iPhone 14 Pro（iOS 26.7.1、Xcode 27.2）。
 
-**画面の外の座標**: `/tap`・`/press` の `x`・`y` と `/swipe` の `from`・`to` は、前面アプリの表示の向きでの画面（`/health` の `screen`）の中、つまり `0 ≤ x < screen.width` かつ `0 ≤ y < screen.height` でなければなりません（小数も可。`x = screen.width` は画面の外です）。外なら何も送らずに `400` と `{"ok":false,"code":"point_offscreen","error":"invalid field: x, y: (500, 100) is outside the screen, which is 402x874 points in portrait (0 <= x < 402, 0 <= y < 874; relay health shows the screen)"}` のように返します（`/swipe` では `from:` / `to:`）。以前は画面の外のタッチも `200` を返し、何も起きませんでした。`422`（XCUI で操作に失敗）ではなく `400` にしたのは、操作を試す前に値の範囲で判定でき、ほかの範囲外の値と同じ扱い（CLI では終了コード `7`）にするためです。画面は向きを変えると縦横が入れ替わるので、`relay orientation` の後は `/health` を読み直します。要素を指定したタップ（`element`）は、要素の frame の画面内の部分の中心に当たるので、この判定はありません（画面の外の要素は `422` の `offscreen`）。画面の大きさを SpringBoard から取れず `UIScreen` の値で代用している間（実機では 320×480 の互換モードの値になります）は、正しい座標を拒否しないよう判定を省きます。
+### 画面の外の座標
+
+`/tap`・`/press` の `x`・`y` と `/swipe` の `from`・`to` は、前面アプリの表示の向きでの画面（`/health` の `screen`）の中、つまり `0 ≤ x < screen.width` かつ `0 ≤ y < screen.height` でなければなりません（小数も可。`x = screen.width` は画面の外です）。外なら何も送らずに `400` と `{"ok":false,"code":"point_offscreen","error":"invalid field: x, y: (500, 100) is outside the screen, which is 402x874 points in portrait (0 <= x < 402, 0 <= y < 874; relay health shows the screen)"}` のように返します（`/swipe` では `from:` / `to:`）。以前は画面の外のタッチも `200` を返し、何も起きませんでした。`422`（XCUI で操作に失敗）ではなく `400` にしたのは、操作を試す前に値の範囲で判定でき、ほかの範囲外の値と同じ扱い（CLI では終了コード `7`）にするためです。画面は向きを変えると縦横が入れ替わるので、`relay orientation` の後は `/health` を読み直します。要素を指定したタップ（`element`）は、要素の frame の画面内の部分の中心に当たるので、この判定はありません（画面の外の要素は `422` の `offscreen`）。画面の大きさを SpringBoard から取れず `UIScreen` の値で代用している間（実機では 320×480 の互換モードの値になります）は、正しい座標を拒否しないよう判定を省きます。
 
 **ダブルタップ（taps）**: `/tap` の `"taps": 2` で、同じ点を続けて 2 回タップします（地図や写真の拡大、単語の選択など）。`taps` は整数の `1` か `2` で、それ以外（`3`、`1.5`、文字列、真偽値）は `400`、`invalid_request` です。座標・要素の指定、覆われているときの `covered_by_other_app`、別のコントロールに当たるときの `element_point_covered`、`timeout` は 1 回のタップと同じです。2 回とも、要素を 1 回解決した同じ点に送ります。応答には `"taps": 2` が付きます（1 回のときは付きません）。
 
@@ -59,6 +72,8 @@
 `/tap` `/press` `/swipe` は `"mode": "private" | "xcui" | "auto"` を受け付けます（`auto` は省略と同じで、使えれば `private`。`relay` の `--mode` は `private` と `xcui` だけで、省略すると `auto` と同じになります）。応答の `mode` に実際に使った経路が入り、`/health` の `touchSynthesis` で端末側の既定経路がわかります。詳しくは「[タッチ合成の経路](design.md#タッチ合成の経路)」を参照してください。
 
 ### `/health` の応答
+
+tvOS では `orientation` は `landscapeLeft` 固定で、`screen` と `displays` は横向きの幅・高さを返します。`displays` は単一の主画面です。tvOS では `touchSynthesis` を省きます。
 
 `/health` は、SpringBoard の frame から縦向きの画面サイズを、スクリーンショットのピクセル数から scale を求めます。xctrunner には起動画面の設定がなく、実機のランナー内の `UIScreen` が 320×480 の互換モードになるためです。
 
@@ -166,12 +181,13 @@ curl -s -H "$AUTH" -X POST $R/shutdown
 | `busy` | 409 | 別のコマンドを実行中 | 待って再試行する（`/ping` の `busy` が `false` になってから） |
 | `not_found` | 404 | 未知のパス | パスを直す。ドキュメントにあるパスなら、ランナーが古い（`relay start --rebuild`） |
 | `method_not_allowed` | 405 | メソッド違い | メソッドを直す |
+| `unsupported_on_platform` | 422 | プラットフォームで使えないコマンド、オプション、またはボタン | [tvOS の対応範囲](#tvos-シミュレータ)とボタン名を確認する |
 | `element_not_found` | 422 | セレクタに一致する要素がない、または `index` が範囲外（`reason` は `notFound` / `indexOutOfRange`） | 待つ（`timeout`）、前面アプリを確かめる、`/find`・`/source` で実際の値を確かめる |
 | `element_ambiguous` | 422 | 2 つ以上一致して `index` がない（`reason` は `ambiguous`）。待たずに返る | `candidates` を見て条件か `index` を足す。待っても直らない |
 | `element_point_covered` | 422 | 押す点が別のコントロールに当たると確認できたため、何も送っていない（「[要素セレクタ](elements.md#要素セレクタ)」） | 画面で対象を確かめ、覆いを閉じるか、確認した座標を指定する |
 | `hit_test_unavailable` | 422 | セレクタの `hittable` で、hit test が使えない（iPad のウィンドウ表示、表示が複数ある端末、hit test を無効にしたランナー）。要素を探さず、何も送っていない（「[画面の中・押せる要素だけに絞る](elements.md#画面の中押せる要素だけに絞るonscreen--hittable)」） | `hittable` の代わりに `onscreen` を使い、スクリーンショットで確かめる |
 | `element_not_hittable` | 422 | 要素はあるが触れない: frame が空、画面の外、`enabled: false`（`reason` は `emptyFrame` / `offscreen` / `disabled`） | スクロールする、前提の操作をする、画面を観察し直す |
-| `no_keyboard_focus` | 422 | `/type`・`/key` でキーボードのフォーカスがある要素がない | 入力欄をタップしてから送り直す |
+| `no_keyboard_focus` | 422 | `/type`・`/key` でキーボードのフォーカスがある要素がない | iOS では入力欄をタップし、tvOS では入力欄にフォーカスを移して `button select` でキーボードを開く |
 | `display_unknown` | 422 | 表示が複数ある端末で、前面アプリの表示を判定できない（どの表示も暗いなど）。何も送っていない | 画面の状態を利用者に確かめる |
 | `window_position_unknown` | 422 | iPad で、アプリのウィンドウが画面のどこにあるかわからない（同じアプリのウィンドウが複数あるなど）。何も送っていない。`onscreen`・`hittable` を付けた `/find` も同じ | ウィンドウを 1 つにするか、スクリーンショットから座標で指定する |
 | `remote_view_position_unknown` | 422 | 要素を指定した `/tap`・`/press` で、選んだ要素が共有シート（別のプロセスが描くビュー）の中にあり、画面上の位置が決まらない（`reason: positionUnknown`）。何も送っていない（「[共有シートの中の要素](elements.md#共有シートの中の要素)」） | スクリーンショットで位置を確かめ、座標で指定する |
@@ -333,8 +349,8 @@ iPad Pro 11-inch (M5) シミュレータ（iPadOS 26.2、「Windowed Apps」の�
 
 | `source` | 仕組み |
 | --- | --- |
-| `private` | XCTest の非公開 API で、アクセシビリティ上アクティブなアプリを取得します（WebDriverAgent の `fb_activeApplication` と同じ方式）。ホーム画面では SpringBoard（`com.apple.springboard`）になります。iPad のウィンドウ表示では、画面にあるアプリと SpringBoard が並ぶので先頭を使います。Dock のフォルダのサービス（`com.apple.DocumentManager.DockFolderViewService`）は除きます |
-| `fallback` | 非公開 API が使えない場合のほか、API があってもアプリを 1 つも取得できない場合や、取得で XCUI の失敗が記録された場合。最後に `/launch` したアプリが公開 API の `XCUIApplication.state` でまだ `runningForeground` ならそのアプリ、そうでなければ SpringBoard です。`pid` は `null` です。手で切り替えたアプリは判別できません |
+| `private` | XCTest の非公開 API で、アクセシビリティ上アクティブなアプリを取得します（WebDriverAgent の `fb_activeApplication` と同じ方式）。ホーム画面では iOS の SpringBoard（`com.apple.springboard`）、tvOS の HeadBoard（`com.apple.HeadBoard`）など、XCTest が報告した ID を返します。iPad のウィンドウ表示では、画面にあるアプリと SpringBoard が並ぶので先頭を使います。Dock のフォルダのサービス（`com.apple.DocumentManager.DockFolderViewService`）は除きます |
+| `fallback` | 非公開 API が使えない場合のほか、API があってもアプリを 1 つも取得できない場合や、取得で XCUI の失敗が記録された場合。最後に `/launch` したアプリが公開 API の `XCUIApplication.state` でまだ `runningForeground` ならそのアプリ、そうでなければ iOS の SpringBoard または tvOS の PineBoard（`com.apple.PineBoard`）です。`pid` は `null` です。手で切り替えたアプリは判別できません |
 
 `private` で使う非公開 API は「[非公開 API の一覧](private-api.md#前面アプリ)」にまとめています。クラスとセレクタは実行時に確認し、欠けていれば `fallback` になります。
 

@@ -262,6 +262,25 @@ struct AppInstallCommandTests {
     #expect(setup.output.lines.count == 1)
   }
 
+  @Test func onlyAppleTVSimulatorAppsAreInstalledOnTVOS() throws {
+    let setup = try Setup()
+    let appleTVApp = try setup.app("TV", platform: "AppleTVSimulator")
+    let iPhoneApp = try setup.app("Phone", platform: "iPhoneSimulator")
+    var tools = setup.tools()
+    let xcrun = tools.base.commands.xcrun
+    tools.base.commands.xcrun = { args, timeout in
+      if args == ["simctl", "list", "devices", "--json"] { return mixedSimulatorList }
+      return try xcrun(args, timeout)
+    }
+    let target = LogTargetOptions(udid: "TV-SIM")
+    #expect(AppInstall.install(AppInstallOptions(path: iPhoneApp.path, target: target), tools: tools) == 1)
+    #expect(setup.output.object["code"] as? String == "app_platform_mismatch")
+    #expect((setup.output.object["error"] as? String)?.contains("-sdk appletvsimulator") == true)
+    #expect(!setup.xcrunCalls.value.contains { $0.starts(with: ["simctl", "install"]) })
+    #expect(AppInstall.install(AppInstallOptions(path: appleTVApp.path, target: target), tools: tools) == 0)
+    #expect(setup.xcrunCalls.value.last == ["simctl", "install", "TV-SIM", appleTVApp.path])
+  }
+
   @Test func installsOnADeviceWithDevicectl() throws {
     let setup = try Setup()
     let app = try setup.app(platform: "iPhoneOS")

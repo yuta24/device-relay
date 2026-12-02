@@ -1,3 +1,5 @@
+// swiftformat:options --ifdef no-indent
+
 import UIKit
 import XCTest
 
@@ -11,11 +13,17 @@ final class RelayRunnerUITests: XCTestCase {
   /// listening everywhere would open the runner to the Mac's LAN; relay reaches it at 127.0.0.1 only.
   /// A device listens everywhere: relay reaches it over the CoreDevice tunnel, or Wi-Fi with --allow-wifi.
   #if targetEnvironment(simulator)
-    private static let listenHost: String? = "127.0.0.1"
+  private static let listenHost: String? = "127.0.0.1"
   #else
-    private static let listenHost: String? = nil
+  private static let listenHost: String? = nil
   #endif
-  private static let springboardBundleID = "com.apple.springboard"
+  #if os(tvOS)
+  private typealias InterfaceOrientation = RunnerInterfaceOrientation
+  private static let homeScreenBundleID = "com.apple.PineBoard"
+  #else
+  private typealias InterfaceOrientation = UIInterfaceOrientation
+  private static let homeScreenBundleID = "com.apple.springboard"
+  #endif
 
   private var shouldStop = false
   private var capturedIssues: [String]?
@@ -35,7 +43,7 @@ final class RelayRunnerUITests: XCTestCase {
   private var preparedScrollTree: RunnerElementNode?
   private var commandSnapshot: XCUIElementSnapshot?
 
-  private lazy var springboard = XCUIApplication(bundleIdentifier: Self.springboardBundleID)
+  private lazy var homeScreenApp = XCUIApplication(bundleIdentifier: Self.homeScreenBundleID)
 
   func testRunServer() throws {
     continueAfterFailure = true
@@ -149,7 +157,11 @@ final class RelayRunnerUITests: XCTestCase {
 
     var response: RunnerHTTPResponse
     do {
+      #if os(iOS)
       response = try routeWithScroll(request)
+      #else
+      response = try route(request)
+      #endif
     } catch let error as RunnerError {
       response = .error(error)
     } catch {
@@ -176,6 +188,7 @@ final class RelayRunnerUITests: XCTestCase {
     Self.emit("relay-runner POST /shutdown -> 200")
   }
 
+  #if os(iOS)
   /// The existing action runs after scrolling, on the same snapshot and chosen container.
   /// The command gate stays held throughout; the CLI sends one request.
   private func routeWithScroll(_ request: RunnerHTTPRequest) throws -> RunnerHTTPResponse {
@@ -328,6 +341,8 @@ final class RelayRunnerUITests: XCTestCase {
     }
   }
 
+  #endif
+
   private func route(_ request: RunnerHTTPRequest) throws -> RunnerHTTPResponse {
     switch (request.method, request.path) {
     case ("GET", "/health"):
@@ -340,6 +355,11 @@ final class RelayRunnerUITests: XCTestCase {
       return .json(object)
     case ("GET", "/source"):
       return try source(query: request.query)
+    #if os(tvOS)
+    case ("POST", "/tap"), ("POST", "/press"), ("POST", "/swipe"), ("POST", "/pinch"), ("POST", "/adjust"),
+         ("POST", "/key"), ("POST", "/orientation"), ("GET", "/hinge"), ("POST", "/hinge"):
+      throw RunnerError.unsupportedOnPlatform("\(request.method) \(request.path) is unavailable on tvOS")
+    #else
     case ("POST", "/tap"):
       let body = try RunnerJSON(request.body)
       return try touch(body, duration: nil, taps: body.taps())
@@ -349,10 +369,6 @@ final class RelayRunnerUITests: XCTestCase {
         throw RunnerError.invalidField("taps: /press is one long press; send taps to /tap")
       }
       return try touch(body, duration: body.positiveDouble("duration", default: 1.0), taps: 1)
-    case ("POST", "/wait"):
-      return try waitStable(RunnerJSON(request.body))
-    case ("POST", "/find"):
-      return try find(RunnerJSON(request.body))
     case ("POST", "/adjust"):
       return try adjust(RunnerJSON(request.body))
     case ("POST", "/pinch"):
@@ -360,9 +376,17 @@ final class RelayRunnerUITests: XCTestCase {
     case ("POST", "/swipe"):
       let body = try RunnerJSON(request.body)
       return ok(mode: try swipe(body, mode: touchMode(body)))
+    #endif
+    case ("POST", "/wait"):
+      return try waitStable(RunnerJSON(request.body))
+    case ("POST", "/find"):
+      return try find(RunnerJSON(request.body))
     case ("POST", "/type"):
       let body = try RunnerJSON(request.body)
       let keys = try body.keys()
+      #if os(tvOS)
+      guard keys.isEmpty else { throw RunnerError.unsupportedOnPlatform("/type keys are unavailable on tvOS") }
+      #endif
       let clear = try body.bool("clear")
       let text = try body.typedText(keyCount: keys.count, clear: clear)
       let bundleID = body.optionalString("bundleId") ?? foregroundApplication().bundleID
@@ -374,6 +398,10 @@ final class RelayRunnerUITests: XCTestCase {
       }
       // `cleared` tells the client this runner knows `clear`: an older one ignored it and typed after the text.
       return .json(clear ? ["ok": true, "bundleId": bundleID, "cleared": true] : ["ok": true, "bundleId": bundleID])
+    case ("POST", "/button"):
+      try pressButton(RunnerJSON(request.body).string("name"))
+      return ok()
+    #if os(iOS)
     case ("POST", "/key"):
       let body = try RunnerJSON(request.body)
       let name = try body.string("key")
@@ -383,9 +411,6 @@ final class RelayRunnerUITests: XCTestCase {
       let bundleID = body.optionalString("bundleId") ?? foregroundApplication().bundleID
       try type(text: "", keys: [key], bundleID: bundleID)
       return .json(["ok": true, "bundleId": bundleID])
-    case ("POST", "/button"):
-      try pressButton(RunnerJSON(request.body).string("name"))
-      return ok()
     case ("GET", "/hinge"):
       return hingeResponse(RelayHinge.readAngle())
     case ("POST", "/hinge"):
@@ -411,6 +436,7 @@ final class RelayRunnerUITests: XCTestCase {
       )
       guard result["ok"] as? Bool == true else { return hingeResponse(result) }
       return .json(result)
+    #endif
     case ("POST", "/launch"):
       let bundleID = try RunnerJSON(request.body).string("bundleId")
       XCUIApplication(bundleIdentifier: bundleID).activate()
@@ -437,6 +463,7 @@ final class RelayRunnerUITests: XCTestCase {
 
   // MARK: - Commands
 
+  #if os(iOS)
   private func hingeResponse(_ result: [String: Any], settle: Bool = false) -> RunnerHTTPResponse {
     var result = result
     if result["ok"] as? Bool == true, settle {
@@ -475,6 +502,8 @@ final class RelayRunnerUITests: XCTestCase {
     return .json(result, status: result["ok"] as? Bool == true ? 200 : 422)
   }
 
+  #endif
+
   private func health() -> [String: Any] {
     let orientation = interfaceOrientation()
     let screen = self.screen(in: orientation)
@@ -492,16 +521,22 @@ final class RelayRunnerUITests: XCTestCase {
       ],
       "orientation": Self.name(of: orientation),
       "coordinateSpace": "points",
-      "touchSynthesis": (privateTouchIsDefault ? TouchMode.private : .xcui).rawValue,
-      "typeSynthesis": (privateTypingIsDefault ? TouchMode.private : .xcui).rawValue,
+      "typeSynthesis": privateTypingIsDefault ? "private" : "xcui",
       "foreground": foregroundApplication().json,
       "runner": Self.buildVersion
     ]
+    #if os(iOS)
+    object["touchSynthesis"] = privateTouchIsDefault ? TouchMode.private.rawValue : TouchMode.xcui.rawValue
+    #endif
     // `screen` is the display the foreground app is on; `display` names it (null when that can't be told on a
     // device with more than one, where `screen` falls back to the main display and touches answer 422).
     let displays = self.displays()
     if !displays.isEmpty {
+      #if os(tvOS)
+      object["displays"] = displays.map { $0.json(orientation: orientation) }
+      #else
       object["displays"] = displays.map(\.json)
+      #endif
       switch appDisplay() {
       case .single: object["display"] = displays[0].id
       case .found(let display): object["display"] = display.id
@@ -619,7 +654,7 @@ final class RelayRunnerUITests: XCTestCase {
         return ForegroundApplication(bundleID: bundleID, pid: nil, source: .fallback)
       }
     }
-    return ForegroundApplication(bundleID: Self.springboardBundleID, pid: nil, source: .fallback)
+    return ForegroundApplication(bundleID: Self.homeScreenBundleID, pid: nil, source: .fallback)
   }
 
   /// The active applications, or nil when they can't be read. /health needs them too, so a failed lookup
@@ -724,7 +759,11 @@ final class RelayRunnerUITests: XCTestCase {
       if synthesize {
         try self.synthesizeKey(key, modifiers: modifiers, within: deadline.timeIntervalSinceNow)
       } else {
+        #if os(tvOS)
+        throw RunnerError.unsupportedOnPlatform("/type clear requires XCTest key synthesis on tvOS")
+        #else
         focused.typeKey(key, modifierFlags: modifiers)
+        #endif
       }
     }
     let deletes = { (count: Int) throws in
@@ -847,10 +886,14 @@ final class RelayRunnerUITests: XCTestCase {
     let screen = CGRect(origin: .zero, size: self.screen(in: interfaceOrientation()).size)
     // Where hit testing isn't checked (iPad windows, several displays), a candidate under a later control's
     // frame is dropped by the frames alone, as before hit testing was added.
+    #if os(iOS)
     var verifyHit: ([Int], CGPoint) -> Bool? = { _, _ in false }
     if canVerifyCommandHit {
       verifyHit = RunnerElementTree.interactiveHitCheck(in: root, hitTest: displayedHitTest())
     }
+    #else
+    let verifyHit: ([Int], CGPoint) -> Bool? = { _, _ in false }
+    #endif
     let elements = RunnerElementTree.interactiveElements(in: root, screen: screen, verifyHit: verifyHit)
     if format == "compact" {
       return Self.text(warning + RunnerElementTree.compactText(elements))
@@ -888,7 +931,7 @@ final class RelayRunnerUITests: XCTestCase {
     // The windows' display IDs say where the app is, so a command that snapshots needs no second snapshot
     // to look its display up. SpringBoard has windows on every display, so it is looked up by `appDisplay`.
     let windowDisplayIDs = snapshot.children.map(Self.displayID(of:))
-    if commandDisplay == nil, bundleID != Self.springboardBundleID,
+    if commandDisplay == nil, bundleID != Self.homeScreenBundleID,
        let display = RunnerDisplays.windowDisplay(windowDisplayIDs, in: displays) {
       commandDisplay = .found(display)
     }
@@ -903,7 +946,7 @@ final class RelayRunnerUITests: XCTestCase {
   /// says how. Other devices have no windows and pay for nothing here.
   private func onScreen(_ root: RunnerElementNode, bundleID: String) -> RunnerElementNode {
     commandWindow = nil
-    guard Self.isPad, bundleID != Self.springboardBundleID else { return root }
+    guard Self.isPad, bundleID != Self.homeScreenBundleID else { return root }
     let orientation = interfaceOrientation()
     let runnerOrientation = Self.runnerOrientation(orientation)
     let screen = self.screen(in: orientation).size
@@ -929,14 +972,14 @@ final class RelayRunnerUITests: XCTestCase {
   /// when the tree can't be read. The window that holds them is read first since it is much smaller. Only the
   /// first such window (about 13 ms): resolving all of them takes about 33 ms, no faster than all of SpringBoard,
   /// which is read when that window has no card of the app and so finds the cards in any other.
-  private func windowCards(of bundleID: String, orientation: UIInterfaceOrientation) -> [CGRect]? {
+  private func windowCards(of bundleID: String, orientation: InterfaceOrientation) -> [CGRect]? {
     let (switcher, switcherFailed) = ignoringIssues {
-      try? springboard.windows.matching(RunnerWindows.switcherWindowPredicate).firstMatch.snapshot()
+      try? homeScreenApp.windows.matching(RunnerWindows.switcherWindowPredicate).firstMatch.snapshot()
     }
     var cards = switcherFailed ? nil : switcher.map { Self.cards(of: bundleID, in: $0) }
     var container = switcher?.frame
     if cards?.isEmpty ?? true {
-      let (whole, failed) = ignoringIssues { try? springboard.snapshot() }
+      let (whole, failed) = ignoringIssues { try? homeScreenApp.snapshot() }
       if !failed, let whole {
         cards = Self.cards(of: bundleID, in: whole)
         container = whole.frame
@@ -965,6 +1008,7 @@ final class RelayRunnerUITests: XCTestCase {
 
   // MARK: - Elements
 
+  #if os(iOS)
   /// `/tap` (duration nil) and `/press` at `x`/`y`, or at the element that `element` selects. A `/tap` of more than
   /// one tap answers with `taps`, so a client can tell it from a runner that predates `taps` and tapped once.
   private func touch(_ body: RunnerJSON, duration: TimeInterval?, taps: Int) throws -> RunnerHTTPResponse {
@@ -1021,6 +1065,8 @@ final class RelayRunnerUITests: XCTestCase {
     }
   }
 
+  #endif
+
   /// A `labelMatch` or `valueMatch` that takes too long over this snapshot is a bad request (400), not something to wait out.
   private func checkPatternTime(_ selector: RunnerElementSelector, in root: RunnerElementNode) throws {
     do {
@@ -1030,6 +1076,7 @@ final class RelayRunnerUITests: XCTestCase {
     }
   }
 
+  #if os(iOS)
   private var canVerifyCommandHit: Bool {
     RunnerElementTree.canVerifyHit(window: commandWindow, displayCount: displays().count)
   }
@@ -1096,7 +1143,7 @@ final class RelayRunnerUITests: XCTestCase {
   /// The label of the alert SpringBoard shows, or nil. It snapshots SpringBoard, so it is only looked up for a
   /// touch already refused.
   private func springboardAlertLabel() -> String? {
-    let (root, failed) = ignoringIssues { try? elementTree(springboard, bundleID: Self.springboardBundleID) }
+    let (root, failed) = ignoringIssues { try? elementTree(homeScreenApp, bundleID: Self.homeScreenBundleID) }
     guard !failed, let root else { return nil }
     return RunnerCoverage.alertLabel(in: root)
   }
@@ -1256,11 +1303,23 @@ final class RelayRunnerUITests: XCTestCase {
     return node
   }
 
+  #endif
+
   /// `/find`: the elements `element` matches, in document order, waiting up to `timeout` for the first, or
   /// with `gone` for none to match. The `onscreen` or `hittable` of `element` leaves matches out before `index`,
   /// `limit`, and the wait look at them, so with `gone` it waits for none to be on the screen or reachable.
   private func find(_ body: RunnerJSON) throws -> RunnerHTTPResponse {
+    #if os(tvOS)
+    guard body.object["scroll"] == nil else {
+      throw RunnerError.unsupportedOnPlatform("/find scroll is unavailable on tvOS")
+    }
+    #endif
     let selector = try body.elementSelector(body.object["element"] ?? NSNull())
+    #if os(tvOS)
+    if selector.visibility == .hittable {
+      throw RunnerError.hitTestUnavailable("hittable is unavailable on tvOS; use onscreen and read hasFocus from the element tree")
+    }
+    #endif
     let timeout = try body.elementTimeout()
     guard let limit = RunnerElementLookup.findLimit(body.object["limit"]) else {
       throw RunnerError.invalidField("limit: expected an integer in 1...\(RunnerElementLookup.maxFindLimit)")
@@ -1282,7 +1341,11 @@ final class RelayRunnerUITests: XCTestCase {
           throw RunnerError.windowPositionUnknown(RunnerWindows.visibilityError(message))
         }
       }
+      #if os(tvOS)
+      let all = selector.allMatches(in: root, screen: screen)
+      #else
       let all = selector.allMatches(in: root, screen: screen, hitTest: try self.hitTest(for: selector))
+      #endif
       let matches = selector.picked(from: all)
       let done = RunnerElementLookup.findIsDone(matchCount: matches.count, gone: gone, isLastAttempt: isLastAttempt)
       return done ? (matches, all.count) : nil
@@ -1412,7 +1475,7 @@ final class RelayRunnerUITests: XCTestCase {
   }
 
   /// The screen size in points as the foreground app is displayed (landscape swaps width and height).
-  private func screen(in orientation: UIInterfaceOrientation) -> (size: CGSize, scale: CGFloat) {
+  private func screen(in orientation: InterfaceOrientation) -> (size: CGSize, scale: CGFloat) {
     let screen = displayScreen()
     guard orientation.isLandscape else { return screen }
     return (CGSize(width: screen.size.height, height: screen.size.width), screen.scale)
@@ -1446,7 +1509,11 @@ final class RelayRunnerUITests: XCTestCase {
     }
     let main = portraitScreen()
     guard cachedScreen != nil else { return [] }
+    #if os(tvOS)
+    let (screens, failed) = ignoringIssues { [Self.reading(of: XCUIScreen.main)] }
+    #else
     let (screens, failed) = ignoringIssues { XCUIScreen.screens.map(Self.reading(of:)) }
+    #endif
     let (displays, keep) = RunnerDisplays.displays(reading: failed ? nil : screens, mainPortraitPoints: main.size)
     if keep {
       cachedDisplays = displays
@@ -1466,9 +1533,14 @@ final class RelayRunnerUITests: XCTestCase {
     guard object.responds(to: displayIDSelector), object.responds(to: boundsSelector) else { return .unsupported }
     guard let id = (object.value(forKey: "displayID") as? NSNumber)?.intValue,
           let bounds = (object.value(forKey: "bounds") as? NSValue)?.cgRectValue else { return .unreadable }
+    #if os(tvOS)
+    // The Apple TV simulator's main screen reports traits == 0.
+    return .screen(RunnerDisplays.Screen(id: id, pixels: bounds.size, isMain: true))
+    #else
     let traits = object.responds(to: traitsSelector) ? (object.value(forKey: "traits") as? NSNumber)?.intValue : nil
     return .screen(RunnerDisplays.Screen(id: id, pixels: bounds.size, isMain: screen.isEqual(XCUIScreen.main),
                                          isIntegrated: traits.map { $0 & RunnerDisplays.integratedTrait != 0 } ?? true))
+    #endif
   }
 
   /// `-[XCElementSnapshot displayID]` is private; windows have the ID of their display, other elements 0.
@@ -1495,7 +1567,7 @@ final class RelayRunnerUITests: XCTestCase {
     let displays = self.displays()
     guard displays.count > 1 else { return .single }
     let bundleID = foregroundApplication().bundleID
-    if bundleID != Self.springboardBundleID {
+    if bundleID != Self.homeScreenBundleID {
       let (windowDisplayIDs, failed) = ignoringIssues { () -> [Int?] in
         guard let snapshot = try? XCUIApplication(bundleIdentifier: bundleID).snapshot() else { return [] }
         return snapshot.children.map(Self.displayID(of:))
@@ -1558,7 +1630,7 @@ final class RelayRunnerUITests: XCTestCase {
     }
     // /health is the readiness probe, so a failed snapshot must not turn it into a 422.
     let (snapshot, failed) = ignoringIssues { () -> (CGRect, CGImage?) in
-      let frame = springboard.frame
+      let frame = homeScreenApp.frame
       return (frame, frame.isEmpty ? nil : XCUIScreen.main.screenshot().image.cgImage)
     }
     let (frame, image) = snapshot
@@ -1580,10 +1652,13 @@ final class RelayRunnerUITests: XCTestCase {
   /// `-[XCUIApplication interfaceOrientation]` is private, but it is cheap (about 1 ms; testmanagerd
   /// pushes updates) and reports the active app's orientation even when asked through SpringBoard.
   /// Without it, fall back to the screenshot's image orientation (about 90 ms).
-  private func interfaceOrientation() -> UIInterfaceOrientation {
+  private func interfaceOrientation() -> InterfaceOrientation {
+    #if os(tvOS)
+    return .landscapeRight
+    #else
     let (raw, failed) = ignoringIssues { () -> Int? in
-      guard springboard.responds(to: NSSelectorFromString("interfaceOrientation")) else { return nil }
-      return (springboard.value(forKey: "interfaceOrientation") as? NSNumber)?.intValue
+      guard homeScreenApp.responds(to: NSSelectorFromString("interfaceOrientation")) else { return nil }
+      return (homeScreenApp.value(forKey: "interfaceOrientation") as? NSNumber)?.intValue
     }
     if !failed, let raw, let orientation = UIInterfaceOrientation(rawValue: raw), orientation != .unknown {
       return orientation
@@ -1595,6 +1670,7 @@ final class RelayRunnerUITests: XCTestCase {
     case .right: return .landscapeLeft
     default: return .portrait
     }
+    #endif
   }
 
   private func screenshot(query: [String: String]) throws -> RunnerHTTPResponse {
@@ -1684,6 +1760,7 @@ final class RelayRunnerUITests: XCTestCase {
     return UIGraphicsImageRenderer(size: size, format: format)
   }
 
+  #if os(iOS)
   private func pinch(_ body: RunnerJSON) throws -> RunnerHTTPResponse {
     let options: RunnerPinch.Options
     do { options = try RunnerPinch.Options(json: body.object) }
@@ -1890,45 +1967,77 @@ final class RelayRunnerUITests: XCTestCase {
     }
   }
 
+  #endif
+
   /// `orientation` as the shared `RunnerDisplays` functions take it.
   ///
   /// The synthesizer takes native portrait points: the record's interface orientation is not applied
   /// to them (a landscape point passed with `.landscapeRight` lands somewhere else), so points are
   /// rotated with `RunnerDisplays.portraitPoint` and `.portrait` is always passed.
-  private static func runnerOrientation(_ orientation: UIInterfaceOrientation) -> RunnerInterfaceOrientation {
+  private static func runnerOrientation(_ orientation: InterfaceOrientation) -> RunnerInterfaceOrientation {
+    #if os(tvOS)
+    return orientation
+    #else
     switch orientation {
     case .portraitUpsideDown: return .portraitUpsideDown
     case .landscapeLeft: return .landscapeLeft
     case .landscapeRight: return .landscapeRight
     default: return .portrait
     }
+    #endif
   }
 
   private func pressButton(_ name: String) throws {
-    switch name {
-    case "home":
-      #if targetEnvironment(simulator)
-        // On a device with more than one display (iPhone Duo, on either display) the button reports success
-        // and does nothing, like on devices, so go home with the gesture there too.
-        if try touchDisplay() != nil {
-          try swipeHome()
-        } else {
-          XCUIDevice.shared.press(.home)
-        }
-      #else
-        try swipeHome()
-      #endif
-    #if !targetEnvironment(simulator)
-      case "volumeUp", "volume-up":
-        XCUIDevice.shared.press(.volumeUp)
-      case "volumeDown", "volume-down":
-        XCUIDevice.shared.press(.volumeDown)
-    #endif
-    default:
+    guard let button = RunnerButton(requestName: name) else {
       throw RunnerError.invalidField("name: unsupported button '\(name)'")
     }
+    #if os(tvOS)
+    guard button.isSupported(television: true, simulator: Self.isSimulator) else {
+      throw RunnerError.unsupportedOnPlatform("button '\(name)' is unavailable on tvOS")
+    }
+    let remoteButton: XCUIRemote.Button = switch button {
+    case .up: .up
+    case .down: .down
+    case .left: .left
+    case .right: .right
+    case .select: .select
+    case .menu: .menu
+    case .playPause: .playPause
+    case .home: .home
+    case .volumeUp, .volumeDown: throw RunnerError.unsupportedOnPlatform("button '\(name)' is unavailable on tvOS")
+    }
+    XCUIRemote.shared.press(remoteButton)
+    #else
+    guard button.isSupported(television: false, simulator: Self.isSimulator) else {
+      switch button {
+      case .volumeUp, .volumeDown: throw RunnerError.invalidField("name: unsupported button '\(name)'")
+      default: throw RunnerError.unsupportedOnPlatform("button '\(name)' is unavailable on iOS")
+      }
+    }
+    switch button {
+    case .home:
+      #if targetEnvironment(simulator)
+      // On a device with more than one display (iPhone Duo, on either display) the button reports success
+      // and does nothing, like on devices, so go home with the gesture there too.
+      if try touchDisplay() != nil {
+        try swipeHome()
+      } else {
+        XCUIDevice.shared.press(.home)
+      }
+      #else
+      try swipeHome()
+      #endif
+    case .volumeUp, .volumeDown:
+      #if !targetEnvironment(simulator)
+      XCUIDevice.shared.press(button == .volumeUp ? .volumeUp : .volumeDown)
+      #endif
+    default:
+      throw RunnerError.unsupportedOnPlatform("button '\(name)' is unavailable on iOS")
+    }
+    #endif
   }
 
+  #if os(iOS)
   /// Goes home with the home-indicator gesture: a quick swipe up from the bottom edge.
   ///
   /// On devices `XCUIDevice.press(.home)` reports success but does nothing (seen on iOS 26.7.1 with
@@ -1967,10 +2076,12 @@ final class RelayRunnerUITests: XCTestCase {
     }
   }
 
+  #endif
+
   /// The `/orientation` name of the device orientation that shows this interface orientation, so
   /// `/health` reports `landscapeLeft` after `/orientation landscapeLeft`. The landscape cases are
   /// mirrored because UIKit names device orientations by the home button and interface ones by the top.
-  private static func name(of orientation: UIInterfaceOrientation) -> String {
+  private static func name(of orientation: InterfaceOrientation) -> String {
     switch orientation {
     case .portraitUpsideDown: return "portraitUpsideDown"
     case .landscapeRight: return "landscapeLeft"
@@ -2005,6 +2116,7 @@ final class RelayRunnerUITests: XCTestCase {
     return (result, failed)
   }
 
+  #if os(iOS)
   /// Screen coordinates in points from the top-left corner in the displayed orientation. SpringBoard's
   /// frame stays portrait, but XCTest converts the point with the active interface orientation.
   ///
@@ -2014,12 +2126,12 @@ final class RelayRunnerUITests: XCTestCase {
   /// SpringBoard has windows on every display, so it can't be used.
   private func coordinate(x: Double, y: Double) throws -> XCUICoordinate {
     guard let display = try touchDisplay(), !display.isMain else {
-      return springboard
+      return homeScreenApp
         .coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
         .withOffset(CGVector(dx: x, dy: y))
     }
     let bundleID = foregroundApplication().bundleID
-    guard bundleID != Self.springboardBundleID else {
+    guard bundleID != Self.homeScreenBundleID else {
       throw RunnerError.touchUnreachable("xcui touches can't reach display \(display.id) while SpringBoard is in front "
         + "(its coordinates are on the main display); use mode private; nothing was sent")
     }
@@ -2041,13 +2153,18 @@ final class RelayRunnerUITests: XCTestCase {
       .withOffset(CGVector(dx: x - frame.minX, dy: y - frame.minY))
   }
 
+  #endif
+
   private func ok() -> RunnerHTTPResponse {
     .json(["ok": true])
   }
 
+  #if os(iOS)
   private func ok(mode: TouchMode) -> RunnerHTTPResponse {
     .json(["ok": true, "mode": mode.rawValue])
   }
+
+  #endif
 
   /// What this build was made from, as `/ping` and `/health` report it: relay passes its version and the
   /// hash of the runner sources to xcodebuild as build settings, and the UI test target's Info.plist expands
@@ -2067,9 +2184,9 @@ final class RelayRunnerUITests: XCTestCase {
 
   private static var isSimulator: Bool {
     #if targetEnvironment(simulator)
-      return true
+    return true
     #else
-      return false
+    return false
     #endif
   }
 

@@ -179,6 +179,23 @@ struct RunnerInstallTests {
     #expect(lines.contains { $0.contains("(log: \(log.path))") })
   }
 
+  @Test func prebuildsTheInstalledTVOSRunnerSeparately() throws {
+    let tree = try Tree()
+    defer { try? FileManager.default.removeItem(at: tree.root) }
+    #expect(try Arguments.parse(["runner", "install", "--build", "--platform", "tvOS"]) == .install(InstallOptions(build: true, platform: .tvOS)))
+    #expect(throws: ArgumentError.self) { try Arguments.parse(["runner", "install", "--platform", "tvOS"]) }
+    var arguments: [String] = []
+    _ = try InstallCommand.run(InstallOptions(project: tree.checkout.path, build: true, platform: .tvOS),
+                               commands: FakeHost().commands, home: tree.home,
+                               build: { args, _, _ in arguments = args }, output: { _ in })
+    let root = RunnerProject.buildDirectory(root: tree.installed, home: tree.home)
+    let tvos = root.appendingPathComponent("DerivedData-tvos-sim")
+    #expect(arguments.contains("RelayRunnerTV") && arguments.contains("generic/platform=tvOS Simulator"))
+    #expect(arguments.contains(tvos.path))
+    #expect(RunnerBuildStamp.read(derivedData: tvos) != nil)
+    #expect(RunnerBuildStamp.read(derivedData: root.appendingPathComponent("DerivedData-sim")) == nil)
+  }
+
   @Test func aFailedInstallBuildPointsToTheLog() throws {
     let tree = try Tree()
     defer { try? FileManager.default.removeItem(at: tree.root) }

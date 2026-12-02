@@ -12,6 +12,25 @@
 インストールした `relay` は、どのディレクトリからでも使えます。
 リポジトリ内では `xcrun swift run relay …` でも動きます。
 
+### Apple TV シミュレータ
+
+`relay devices` で `PLATFORM` が `tvOS`、`KIND` が `simulator` の端末を選びます。JSON では `platform` と `kind` です。実機の Apple TV は一覧に表示される場合も `supported: false` で、`relay start` はエラーを返します。
+
+```sh
+relay start --background --simulator --udid <UDID>
+relay launch com.apple.TVSettings
+relay screenshot -o tv.png
+relay source
+relay button down
+relay button select
+relay foreground
+relay stop
+```
+
+`button` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を 1 つずつ送ります。Home の応答後に画面遷移を確認するには `relay foreground` を使います。入力欄で `select` を押してキーボードを開くと `relay type` と `relay type --clear` を使えます。
+
+`tap`、`press`、`swipe`、`pinch`、`adjust`、`key`、`orientation`、`hinge`、`find --scroll`、`type --key` は終了コード 6 で `unsupported_on_platform` になります。`find --hittable` は `hit_test_unavailable` です。[HTTP API の対応範囲](http-api.md#tvos-シミュレータ)
+
 ### 要素をスクロールして探す
 
 `relay tap --id item42 --scroll down` のように `find`・`tap`・`press`・`adjust` に `--scroll <方向>` を付けられます。`--in <identifier>` で入れ物、`--max-swipes` で回数を指定できます。`--scroll` 付きの `--timeout` は探索全体の上限で、既定 20 秒です。`relay run` の各手順でも使えます。停止条件、失敗時の応答と対応端末は「[見えるまでスクロール](elements.md#見えるまでスクロールscroll)」を参照してください。
@@ -496,7 +515,7 @@ code を返さない古いランナーでは、`401`・`409` のヒントだけ�
 
 | `code` | `relay:` のヒント |
 | --- | --- |
-| `no_keyboard_focus` | 入力欄を先にタップしてから送り直す |
+| `no_keyboard_focus` | iOS は入力欄をタップします。tvOS は入力欄にフォーカスを移し、`relay button select` でキーボードを開きます。その後、入力を送り直します。 |
 | `typing_failed` | 入った文字を `relay find` の `value` で確かめ、必要なら消してから送り直す |
 | `clear_failed` | `relay find` の `value` で確かめ、短くなっていれば `relay type --clear` を送り直す。変わらなければ、アプリが文字を戻している |
 | `element_not_found` | `relay find --type …` / `relay source` で画面を確かめるか、`--timeout <秒>` で待つ |
@@ -1217,7 +1236,7 @@ relay は、送る前にアプリの Info.plist を読みます。`.ipa` では�
 読めない、`CFBundleIdentifier` がない、`.ipa` の `Payload/` の `.app` が 1 つでない場合は、`app_bundle_invalid` で何も送りません。
 
 Info.plist の `CFBundleSupportedPlatforms` が端末と合わなければ、`app_platform_mismatch` で何も送りません。
-シミュレータには `iPhoneSimulator`、実機には `iPhoneOS` のアプリが入ります。`CFBundleSupportedPlatforms` がなければ確かめずに送ります。
+iOS シミュレータには `iPhoneSimulator`（`-sdk iphonesimulator`）、Apple TV シミュレータには `AppleTVSimulator`（`-sdk appletvsimulator`）、iOS 実機には `iPhoneOS`（`-sdk iphoneos`）のアプリが入ります。`CFBundleSupportedPlatforms` がなければ確かめずに送ります。
 
 この確認がないと、ツールは署名や更新の誤りのように見えるエラーを返します。
 

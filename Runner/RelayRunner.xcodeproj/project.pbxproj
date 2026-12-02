@@ -39,6 +39,30 @@
 		111111111111111111111129 /* StabilityViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222240 /* StabilityViewController.swift */; };
 		11111111111111111111112A /* RunnerStability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222241 /* RunnerStability.swift */; };
 		C11111111111111111111111 /* RunnerOrientation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C22222222222222222222222 /* RunnerOrientation.swift */; };
+		D70000000000000000000012 /* TV Host AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70000000000000000000011 /* TV Host AppDelegate.swift */; };
+		D70000000000000000000013 /* RunnerHTTPServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222222 /* RunnerHTTPServer.swift */; };
+		D70000000000000000000014 /* RelayRunnerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222223 /* RelayRunnerUITests.swift */; };
+		D70000000000000000000015 /* RunnerAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222229 /* RunnerAuth.swift */; };
+		D70000000000000000000016 /* RunnerStability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222241 /* RunnerStability.swift */; };
+		D70000000000000000000017 /* RunnerOrientation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C22222222222222222222222 /* RunnerOrientation.swift */; };
+		D70000000000000000000018 /* RunnerHTTPFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222A /* RunnerHTTPFraming.swift */; };
+		D70000000000000000000019 /* RunnerRequestValues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222B /* RunnerRequestValues.swift */; };
+		D7000000000000000000001A /* RelayActiveApplication.m in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222F /* RelayActiveApplication.m */; };
+		D7000000000000000000001B /* RelayTextSynthesizer.m in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222238 /* RelayTextSynthesizer.m */; };
+		D7000000000000000000001C /* RelayURLOpener.m in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223A /* RelayURLOpener.m */; };
+		D7000000000000000000001D /* RunnerKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222D /* RunnerKeyboard.swift */; };
+		D7000000000000000000001E /* RunnerOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223C /* RunnerOpen.swift */; };
+		D7000000000000000000001F /* RunnerAdjusting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223E /* RunnerAdjusting.swift */; };
+		D70000000000000000000020 /* RunnerElementTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222E /* RunnerElementTree.swift */; };
+		D70000000000000000000021 /* RunnerCommandGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222230 /* RunnerCommandGate.swift */; };
+		D70000000000000000000022 /* RunnerElementSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222231 /* RunnerElementSelector.swift */; };
+		D70000000000000000000023 /* RunnerScrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92222222222222222222222 /* RunnerScrolling.swift */; };
+		D70000000000000000000024 /* RunnerPinch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82222222222222222222222 /* RunnerPinch.swift */; };
+		D70000000000000000000025 /* RunnerDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222232 /* RunnerDisplays.swift */; };
+		D70000000000000000000026 /* RunnerError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222233 /* RunnerError.swift */; };
+		D70000000000000000000027 /* RunnerWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222234 /* RunnerWindows.swift */; };
+		D70000000000000000000028 /* RunnerCoverage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222236 /* RunnerCoverage.swift */; };
+		D70000000000000000000029 /* RunnerRemoteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222237 /* RunnerRemoteViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +72,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 555555555555555555555551;
 			remoteInfo = RelayRunnerHost;
+		};
+		D70000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 444444444444444444444441 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D70000000000000000000001;
+			remoteInfo = RelayRunnerHostTV;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -92,6 +123,9 @@
 		222222222222222222222240 /* StabilityViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayRunnerHost/StabilityViewController.swift; sourceTree = "<group>"; };
 		222222222222222222222241 /* RunnerStability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerStability.swift; sourceTree = "<group>"; };
 		C22222222222222222222222 /* RunnerOrientation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerOrientation.swift; sourceTree = "<group>"; };
+		D70000000000000000000011 /* TV Host AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayRunnerTVHost/AppDelegate.swift; sourceTree = "<group>"; };
+		D7000000000000000000000F /* RelayRunnerHost.app (tvOS) */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RelayRunnerHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D70000000000000000000010 /* RelayRunnerUITests.xctest (tvOS) */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RelayRunnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -109,6 +143,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D70000000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D70000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -116,6 +164,7 @@
 			isa = PBXGroup;
 			children = (
 				222222222222222222222221 /* AppDelegate.swift */,
+				D70000000000000000000011 /* TV Host AppDelegate.swift */,
 				222222222222222222222240 /* StabilityViewController.swift */,
 				222222222222222222222235 /* OverlayViewController.swift */,
 				22222222222222222222223D /* GestureViewController.swift */,
@@ -161,7 +210,9 @@
 			isa = PBXGroup;
 			children = (
 				222222222222222222222224 /* RelayRunnerHost.app */,
+				D7000000000000000000000F /* RelayRunnerHost.app (tvOS) */,
 				222222222222222222222225 /* RelayRunnerUITests.xctest */,
+				D70000000000000000000010 /* RelayRunnerUITests.xctest (tvOS) */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -202,6 +253,39 @@
 			productReference = 222222222222222222222225 /* RelayRunnerUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		D70000000000000000000001 /* RelayRunnerHostTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D70000000000000000000004 /* Build configuration list for PBXNativeTarget "RelayRunnerHostTV" */;
+			buildPhases = (
+				D70000000000000000000006 /* Sources */,
+				D70000000000000000000008 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RelayRunnerHostTV;
+			productName = RelayRunnerHost;
+			productReference = D7000000000000000000000F /* RelayRunnerHost.app (tvOS) */;
+			productType = "com.apple.product-type.application";
+		};
+		D70000000000000000000002 /* RelayRunnerUITestsTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D70000000000000000000005 /* Build configuration list for PBXNativeTarget "RelayRunnerUITestsTV" */;
+			buildPhases = (
+				D70000000000000000000007 /* Sources */,
+				D70000000000000000000009 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D7000000000000000000000A /* PBXTargetDependency */,
+			);
+			name = RelayRunnerUITestsTV;
+			productName = RelayRunnerUITests;
+			productReference = D70000000000000000000010 /* RelayRunnerUITests.xctest (tvOS) */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -218,6 +302,13 @@
 					555555555555555555555552 = {
 						CreatedOnToolsVersion = 16.2;
 						TestTargetID = 555555555555555555555551;
+					};
+					D70000000000000000000001 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					D70000000000000000000002 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = D70000000000000000000001;
 					};
 				};
 			};
@@ -236,6 +327,8 @@
 			targets = (
 				555555555555555555555551 /* RelayRunnerHost */,
 				555555555555555555555552 /* RelayRunnerUITests */,
+				D70000000000000000000001 /* RelayRunnerHostTV */,
+				D70000000000000000000002 /* RelayRunnerUITestsTV */,
 			);
 		};
 /* End PBXProject section */
@@ -287,6 +380,44 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D70000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D70000000000000000000012 /* TV Host AppDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D70000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D70000000000000000000013 /* RunnerHTTPServer.swift in Sources */,
+				D70000000000000000000014 /* RelayRunnerUITests.swift in Sources */,
+				D70000000000000000000015 /* RunnerAuth.swift in Sources */,
+				D70000000000000000000016 /* RunnerStability.swift in Sources */,
+				D70000000000000000000017 /* RunnerOrientation.swift in Sources */,
+				D70000000000000000000018 /* RunnerHTTPFraming.swift in Sources */,
+				D70000000000000000000019 /* RunnerRequestValues.swift in Sources */,
+				D7000000000000000000001A /* RelayActiveApplication.m in Sources */,
+				D7000000000000000000001B /* RelayTextSynthesizer.m in Sources */,
+				D7000000000000000000001C /* RelayURLOpener.m in Sources */,
+				D7000000000000000000001D /* RunnerKeyboard.swift in Sources */,
+				D7000000000000000000001E /* RunnerOpen.swift in Sources */,
+				D7000000000000000000001F /* RunnerAdjusting.swift in Sources */,
+				D70000000000000000000020 /* RunnerElementTree.swift in Sources */,
+				D70000000000000000000021 /* RunnerCommandGate.swift in Sources */,
+				D70000000000000000000022 /* RunnerElementSelector.swift in Sources */,
+				D70000000000000000000023 /* RunnerScrolling.swift in Sources */,
+				D70000000000000000000024 /* RunnerPinch.swift in Sources */,
+				D70000000000000000000025 /* RunnerDisplays.swift in Sources */,
+				D70000000000000000000026 /* RunnerError.swift in Sources */,
+				D70000000000000000000027 /* RunnerWindows.swift in Sources */,
+				D70000000000000000000028 /* RunnerCoverage.swift in Sources */,
+				D70000000000000000000029 /* RunnerRemoteViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -294,6 +425,11 @@
 			isa = PBXTargetDependency;
 			target = 555555555555555555555551 /* RelayRunnerHost */;
 			targetProxy = 333333333333333333333331 /* PBXContainerItemProxy */;
+		};
+		D7000000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D70000000000000000000001 /* RelayRunnerHostTV */;
+			targetProxy = D70000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -404,6 +540,88 @@
 			};
 			name = Release;
 		};
+		D7000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RELAY_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = RelayRunner;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost";
+				PRODUCT_NAME = RelayRunnerHost;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = appletvsimulator;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		D7000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RELAY_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = RelayRunner;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost";
+				PRODUCT_NAME = RelayRunnerHost;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = appletvsimulator;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		D7000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RELAY_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RelayRunnerUITests/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost.UITests";
+				PRODUCT_NAME = RelayRunnerUITests;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = appletvsimulator;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "RelayRunnerUITests/RelayRunnerUITests-Bridging-Header.h";
+				TEST_TARGET_NAME = RelayRunnerHostTV;
+			};
+			name = Debug;
+		};
+		D7000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(RELAY_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RelayRunnerUITests/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost.UITests";
+				PRODUCT_NAME = RelayRunnerUITests;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = appletvsimulator;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "RelayRunnerUITests/RelayRunnerUITests-Bridging-Header.h";
+				TEST_TARGET_NAME = RelayRunnerHostTV;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -430,6 +648,24 @@
 			buildConfigurations = (
 				BBBBBBBBBBBBBBBBBBBBBBB5 /* Debug */,
 				BBBBBBBBBBBBBBBBBBBBBBB6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D70000000000000000000004 /* Build configuration list for PBXNativeTarget "RelayRunnerHostTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D7000000000000000000000B /* Debug */,
+				D7000000000000000000000C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D70000000000000000000005 /* Build configuration list for PBXNativeTarget "RelayRunnerUITestsTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D7000000000000000000000D /* Debug */,
+				D7000000000000000000000E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

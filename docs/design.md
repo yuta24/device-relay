@@ -7,7 +7,7 @@ device-relay のアーキテクチャ、タッチ合成の経路、計測した�
 WebDriverAgent と同じ「常駐 XCTest ランナー」方式を使います。
 
 ```
- Mac (host)                                   iOS device / simulator
+ Mac (host)                                   iOS or tvOS Simulator / iOS device
 ┌──────────────────────┐   HTTP/1.1 (JSON)   ┌──────────────────────────────────────┐
 │ relay start / tap …  │ ──────────────────▶ │ RelayRunnerUITests-Runner            │
 │ curl / 任意のクライアント │ ◀────────────────── │  testRunServer() が NWListener で待機 │
@@ -17,7 +17,7 @@ WebDriverAgent と同じ「常駐 XCTest ランナー」方式を使います。
 ```
 
 - `Runner/RelayRunner.xcodeproj` の UI テストメソッドが端末上で HTTP サーバ（Network.framework）を立ち上げ、`/shutdown` を受けるまで戻りません。
-- 操作は XCUITest の API（`XCUICoordinate`、`XCUIScreen`、`XCUIDevice` など）で行います。対象アプリ側の改修や SDK の組み込みは不要です。タッチ合成、前面アプリの取得、表示の向きの取得などには XCTest の非公開 API も使います（「[非公開 API の一覧](private-api.md)」）。
+- 操作は XCUITest の API で行います。iOS のタッチには `XCUICoordinate` など、tvOS のリモコンには `XCUIRemote`、両方の画面取得には `XCUIScreen` を使います。対象アプリ側の改修や SDK の組み込みは不要です。タッチ合成、前面アプリの取得、表示の向きの取得などには XCTest の非公開 API も使います（「[非公開 API の一覧](private-api.md)」）。
 - 座標系は「前面アプリの表示の向き（interface orientation）での、画面左上を原点とするポイント単位」です。横向きなら幅 > 高さの座標で指定します（詳しくは「[座標系と画面の向き](screen.md#座標系と画面の向き)」）。
 - 全エンドポイントで `Authorization: Bearer <token>` が必要です。トークンは `relay start` が起動ごとに生成します（詳しくは「[認証](http-api.md#認証)」）。
 - XCUI の失敗（`record(_:)` に送られる issue）はテストを失敗させずに HTTP 422 として返し、ランナーはそのまま動き続けます。

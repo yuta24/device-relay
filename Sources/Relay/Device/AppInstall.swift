@@ -57,7 +57,7 @@ struct AppBundleInfo: Equatable {
   var name: String?
   var version: String?
   var build: String?
-  /// `CFBundleSupportedPlatforms`: `iPhoneSimulator` or `iPhoneOS` in what Xcode builds. Empty when it is not there.
+  /// `CFBundleSupportedPlatforms`: `iPhoneSimulator`, `iPhoneOS`, or `AppleTVSimulator` in supported Xcode builds. Empty when it is not there.
   var platforms: [String]
 
   /// Nil for a plist that is not a dictionary or has no `CFBundleIdentifier`.
@@ -80,13 +80,16 @@ struct AppBundleInfo: Equatable {
   }
 
   /// The platform of `CFBundleSupportedPlatforms` a simulator or a device runs.
-  static func platform(for kind: Device.Kind) -> String {
-    kind == .simulator ? "iPhoneSimulator" : "iPhoneOS"
+  static func platform(for kind: Device.Kind, platform: Device.Platform = .iOS) -> String {
+    if kind == .simulator {
+      return platform == .tvOS ? "AppleTVSimulator" : "iPhoneSimulator"
+    }
+    return "iPhoneOS"
   }
 
   /// Whether the app is built for `kind`. A plist that names no platform is not checked: the tools decide.
-  func runs(on kind: Device.Kind) -> Bool {
-    platforms.isEmpty || platforms.contains(Self.platform(for: kind))
+  func runs(on kind: Device.Kind, platform: Device.Platform = .iOS) -> Bool {
+    platforms.isEmpty || platforms.contains(Self.platform(for: kind, platform: platform))
   }
 
   func json(path: String) -> [String: Any] {
@@ -149,7 +152,7 @@ enum AppInstall {
     let url = RunnerLocator.resolve(options.path, in: tools.base.currentDirectory)
     let info = try readBundle(at: url, tools: tools.base)
     let device = try usableDevice(options.target, tools: tools.base)
-    guard info.runs(on: device.kind) else {
+    guard info.runs(on: device.kind, platform: device.platform ?? .iOS) else {
       throw LogFailure(code: .appPlatformMismatch, message: platformMismatch(info, device: device))
     }
     switch device.kind {
@@ -212,8 +215,11 @@ enum AppInstall {
   static func platformMismatch(_ info: AppBundleInfo, device: Device) -> String {
     let built = info.platforms.joined(separator: ", ")
     let kind = device.kind == .simulator ? "a simulator" : "a device"
-    return "\(info.bundleID) is built for \(built), and \(device.name) is \(kind), which runs \(AppBundleInfo.platform(for: device.kind)) apps; "
-      + "build it for \(device.kind == .simulator ? "the simulator (-sdk iphonesimulator)" : "a device (-sdk iphoneos), signed")"
+    let platform = device.platform ?? .iOS
+    let sdk = RunnerBuildTarget(platform: platform, simulator: device.kind == .simulator).sdk
+    let destination = device.kind == .simulator ? "the simulator (-sdk \(sdk))" : "a device (-sdk \(sdk)), signed"
+    return "\(info.bundleID) is built for \(built), and \(device.name) is \(kind), which runs "
+      + "\(AppBundleInfo.platform(for: device.kind, platform: platform)) apps; build it for \(destination)"
   }
 
   // MARK: - The bundle

@@ -35,7 +35,7 @@ extension Arguments {
   /// Selector options without a value: which matches count (`RunnerElementSelector.Visibility`).
   static let selectorFlags: Set<String> = ["--onscreen", "--hittable"]
 
-  static let buttons = ["home", "volumeUp", "volumeDown"]
+  static let buttons = RunnerButton.allCases.map(\.rawValue)
   static let orientations = ["portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"]
   /// Other names `relay orientation` takes, and the orientation each sends. Resolved here, so the runner
   /// (an older one included) only ever sees the four names above.
@@ -217,7 +217,7 @@ extension Arguments {
       displays lists the device's displays ({"id","width","height" in portrait points,"scale","main"}):
       one on most devices, two on iPhone Duo. display is the id of the one the foreground app is on, and
       screen is that display's size; display is null when that cannot be told, and touches and
-      screenshots then fail (exit 6).
+      screenshots then fail (exit 6). On tvOS, the size is always landscape and touchSynthesis is absent.
       """
     ),
     "foreground": ("relay foreground", "The foreground app's bundle ID and pid."),
@@ -352,11 +352,15 @@ extension Arguments {
       not empty; alone, it only empties the field. relay waits \(Int(RunnerTyping.clearGiveUp)) seconds more for it.
       --stdin reads the text from standard input without one trailing newline, which keeps passwords out
       of ps and the shell history (printf 'secret' | relay type --stdin). Put -- before text that starts
-      with -.
+      with -. On tvOS, use button select to open the keyboard before typing. --key is iOS-only.
       """
     ),
-    "key": ("relay key return|delete|space [--bundle-id <id>]", "Sends one special key to the element with keyboard focus."),
-    "button": ("relay button home|volumeUp|volumeDown", "Presses a hardware button (the volume buttons on devices only)."),
+    "key": ("relay key return|delete|space [--bundle-id <id>]", "Sends one special key to the element with keyboard focus on iOS."),
+    "button": ("relay button <NAME>", """
+    iOS: home, volumeUp, volumeDown (volume buttons on physical devices only).
+    tvOS Simulator: up, down, left, right, select, menu, playPause, home.
+    The response means the press completed. Home can take a few seconds to switch apps.
+    """),
     "hinge": (
       "relay hinge [0...180|open|close|half]",
       """

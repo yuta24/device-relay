@@ -1,5 +1,34 @@
 import Foundation
 
+enum RunnerBuildTarget: String, CaseIterable, Sendable {
+  case iOSDevice = "iphoneos"
+  case iOSSimulator = "iphonesimulator"
+  case tvOSSimulator = "appletvsimulator"
+
+  init(platform: Device.Platform, simulator: Bool) {
+    self = simulator ? (platform == .tvOS ? .tvOSSimulator : .iOSSimulator) : .iOSDevice
+  }
+
+  var sdk: String { rawValue }
+  var scheme: String { self == .tvOSSimulator ? "RelayRunnerTV" : "RelayRunner" }
+
+  var derivedDataName: String {
+    switch self {
+    case .iOSDevice: return "DerivedData-device"
+    case .iOSSimulator: return "DerivedData-sim"
+    case .tvOSSimulator: return "DerivedData-tvos-sim"
+    }
+  }
+
+  var genericDestination: String {
+    switch self {
+    case .iOSDevice: return "generic/platform=iOS"
+    case .iOSSimulator: return "generic/platform=iOS Simulator"
+    case .tvOSSimulator: return "generic/platform=tvOS Simulator"
+    }
+  }
+}
+
 /// A `.xctestrun` in `Build/Products` and when it was last written.
 struct XCTestRunFile: Equatable {
   var url: URL
@@ -24,14 +53,10 @@ enum XCTestRunSelection {
     case otherSDK(URL)
   }
 
-  /// The SDK name `xcrun --sdk` takes, which is also how the file names begin after the scheme.
-  static func platform(isSimulator: Bool) -> String {
-    isSimulator ? "iphonesimulator" : "iphoneos"
-  }
-
   /// The file the build just finished wrote. One written before the build started is left out, since the
   /// build rewrites its own; if none is newer (a coarse clock), the newest is still the last build's.
-  static func built(_ files: [XCTestRunFile], since start: Date) -> URL? {
+  static func built(_ files: [XCTestRunFile], since start: Date, platform: String? = nil) -> URL? {
+    let files = platform.map { matchingPlatform($0, in: files) } ?? files
     // File systems store seconds or finer; allow for a clock that rounds down.
     let fresh = files.filter { $0.modified >= start.addingTimeInterval(-1) }
     return newest(fresh.isEmpty ? files : fresh)?.url
@@ -40,11 +65,20 @@ enum XCTestRunSelection {
   /// The file to reuse without building: the newest, if its SDK version is `sdkVersion`. A nil
   /// `sdkVersion` (xcrun could not tell) or a name relay cannot read reuses the newest, as before.
   static func reusable(_ files: [XCTestRunFile], platform: String, sdkVersion: String?) -> Reuse {
-    guard let last = newest(files)?.url else { return .none }
+    guard let last = newest(matchingPlatform(platform, in: files))?.url else { return .none }
     guard let sdkVersion, let built = self.sdkVersion(ofFileNamed: last.lastPathComponent, platform: platform) else {
       return .reuse(last)
     }
     return sameVersion(built, sdkVersion) ? .reuse(last) : .otherSDK(last)
+  }
+
+  /// The products directory suffix of a recognized SDK, for example `-appletvsimulator`.
+  static func sdkPlatform(ofFileNamed name: String) -> String? {
+    RunnerBuildTarget.allCases.map(\.sdk).first { sdkVersion(ofFileNamed: name, platform: $0) != nil }.map { "-\($0)" }
+  }
+
+  private static func matchingPlatform(_ platform: String, in files: [XCTestRunFile]) -> [XCTestRunFile] {
+    files.filter { sdkPlatform(ofFileNamed: $0.url.lastPathComponent).map { $0 == "-\(platform)" } ?? true }
   }
 
   /// Newest first; files written in the same instant go by name, the higher SDK version first.

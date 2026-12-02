@@ -254,6 +254,23 @@ struct RunnerArgumentsTests {
     #expect(throws: ArgumentError.self) { try Arguments.parse(["launch"]) }
   }
 
+  @Test func remoteButtonsAreValidCLIArgumentsAndLimitedToTVOS() throws {
+    for name in ["up", "down", "left", "right", "select", "menu", "playPause", "home"] {
+      #expect(try operation(["button", name]) == .button(name))
+      let button = try #require(RunnerButton(requestName: name))
+      #expect(button.isSupported(television: true, simulator: true))
+      #expect(button.isSupported(television: false, simulator: true) == (button == .home))
+      #expect(button.isSupported(television: false, simulator: false) == (button == .home))
+    }
+    for (name, canonical) in [("volume-up", RunnerButton.volumeUp), ("volume-down", .volumeDown)] {
+      #expect(RunnerButton(requestName: name) == canonical)
+      #expect(canonical.isSupported(television: false, simulator: false))
+      #expect(!canonical.isSupported(television: false, simulator: true))
+      #expect(!canonical.isSupported(television: true, simulator: true))
+    }
+    #expect(RunnerButton(requestName: "power") == nil)
+  }
+
   @Test func parsesOpen() throws {
     #expect(try operation(["open", "myapp://item/42?from=relay"]) == .open(url: "myapp://item/42?from=relay", bundleID: nil))
     #expect(try operation(["open", "https://example.com/a%20b", "--bundle-id", "com.example"])

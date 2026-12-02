@@ -42,7 +42,7 @@ extension Arguments {
       : .appUninstall(AppUninstallOptions(bundleID: argument, target: target))
   }
 
-  /// `relay runner install [--project <path>] [--build [--verbose]]` and `relay runner uninstall`.
+  /// `relay runner install [--project <path>] [--build [--platform iOS|tvOS] [--verbose]]` and `relay runner uninstall`.
   static func parseRunnerSetup(_ raw: [String]) throws -> Command {
     var rest = raw[...]
     guard let action = rest.popFirst(), ["install", "uninstall"].contains(action) else {
@@ -59,6 +59,12 @@ extension Arguments {
         }
         options.project = rest.removeFirst()
       case "--build" where action == "install": options.build = true
+      case "--platform" where action == "install":
+        guard let value = rest.popFirst(),
+              let platform = Device.Platform.allCases.first(where: { $0.rawValue.lowercased() == value.lowercased() }) else {
+          throw ArgumentError(description: "--platform requires iOS or tvOS")
+        }
+        options.platform = platform
       case "--verbose" where action == "install": options.verbose = true
       default: throw ArgumentError(description: "unknown option for runner \(action): \(option)")
       }
@@ -68,6 +74,9 @@ extension Arguments {
   }
 
   private static func checkRunnerOptions(_ options: InstallOptions) throws {
+    guard options.platform == nil || options.build else {
+      throw ArgumentError(description: "--platform requires --build")
+    }
     guard !(options.remove && (options.build || options.verbose || options.project != nil)) else {
       throw ArgumentError(description: "install --remove takes no other options")
     }
