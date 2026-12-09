@@ -369,7 +369,7 @@ struct RunnerElementSelectorTests {
     #expect(RunnerElementSelector(label: "Play", visibility: .onscreen).json["onscreen"] as? Bool == true)
     #expect(RunnerElementSelector(label: "Play").json.keys.sorted() == ["label"])
     // The unknown key error, which is how a runner from before them answers, names them now.
-    #expect(RunnerElementSelectorError.unknownKey("id").description.hasSuffix("index, onscreen, hittable)"))
+    #expect(RunnerElementSelectorError.unknownKey("id").description.hasSuffix("index, onscreen, hittable, hasFocus)"))
   }
 
   /// application > window > three pages side by side, each with `Page title`; only the first is on the screen.
@@ -574,7 +574,7 @@ struct RunnerElementSelectorTests {
     #expect(RunnerElementSelectorError.exactAndPattern("label", "labelMatch").description
       == "element: label and labelMatch cannot be combined (label matches exactly; write ^...$ in labelMatch for that)")
     #expect(RunnerElementSelectorError.unknownKey("id").description.contains("labelMatch, valueMatch"))
-    #expect(RunnerElementSelectorError.empty.description.hasSuffix("value, labelMatch, valueMatch"))
+    #expect(RunnerElementSelectorError.empty.description.hasSuffix("value, labelMatch, valueMatch, hasFocus"))
   }
 
   /// A label with a count and a time in it, one with a line break, and a value that is empty or absent.

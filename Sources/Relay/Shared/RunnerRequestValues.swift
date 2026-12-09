@@ -52,6 +52,27 @@ enum RunnerRequestValues {
   /// only, so both touch paths do the same counts.
   static let maxTaps = 2
 
+  /// The most presses one `/button` sends (`count`), and the longest one press may be held (`duration`), on tvOS.
+  static let maxButtonCount = 20
+  static let buttonDurationRange = 0.05 ... 10.0
+
+  /// The optional `count` of `/button`: 1 when absent, nil unless an integer in 1...maxButtonCount.
+  static func buttonCount(_ value: Any?) -> Int? {
+    guard let value else { return 1 }
+    guard let count = number(value), count.rounded() == count, (1 ... Double(maxButtonCount)).contains(count) else { return nil }
+    return Int(count)
+  }
+
+  /// The optional `duration` of `/button` in seconds: nil when absent (a plain press), `.failure` unless in `buttonDurationRange`.
+  static func buttonDuration(_ value: Any?) -> Result<Double?, RunnerError> {
+    guard let value else { return .success(nil) }
+    guard let seconds = number(value), seconds.isFinite, buttonDurationRange.contains(seconds) else {
+      return .failure(.invalidField("duration: expected seconds in \(decimal(CGFloat(buttonDurationRange.lowerBound)))..."
+          + "\(decimal(CGFloat(buttonDurationRange.upperBound)))"))
+    }
+    return .success(seconds)
+  }
+
   /// The optional `taps` of `/tap`: 1 when absent, nil unless an integer in 1...maxTaps.
   static func taps(_ value: Any?) -> Int? {
     guard let value else { return 1 }

@@ -20,16 +20,20 @@
 relay start --background --simulator --udid <UDID>
 relay launch com.apple.TVSettings
 relay screenshot -o tv.png
-relay source
-relay button down
-relay button select
+relay source --format compact          # フォーカスのある要素に hasFocus が付く
+relay focus --label Search --select    # 「Search」までフォーカスを動かして選ぶ
+relay find --has-focus                 # 今フォーカスがある要素
+relay button down --count 3            # 下を 3 回
+relay button select --duration 1       # select の長押し
 relay foreground
 relay stop
 ```
 
-`button` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を 1 つずつ送ります。Home の応答後に画面遷移を確認するには `relay foreground` を使います。入力欄で `select` を押してキーボードを開くと `relay type` と `relay type --clear` を使えます。
+`relay focus <セレクタ>` は、方向ボタンを押しては要素ツリーを読み直し、目的の要素にフォーカスが届くまで動かします。`--select` で届いた後に `select` を押します（iOS のタップに当たります）。要素がまだツリーにない長い一覧では、`--direction right` などで、要素が現れるまでその方向を押します。押す回数は `--max-presses`（既定 30）までです。届かなければ終了コード 6 で `focus_unreachable` になり、応答の `focused` に今の位置が入ります。仕組みと制約は「[フォーカスの移動（/focus）](http-api.md#フォーカスの移動focus)」にあります。
 
-`tap`、`press`、`swipe`、`pinch`、`adjust`、`key`、`orientation`、`hinge`、`find --scroll`、`type --key` は終了コード 6 で `unsupported_on_platform` になります。`find --hittable` は `hit_test_unavailable` です。[HTTP API の対応範囲](http-api.md#tvos-シミュレータ)
+`button` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送ります。`--count <n>`（1–20）で続けて押し、`--duration <秒>`（0.05–10）で押し続けます。Home の応答後に画面遷移を確認するには `relay foreground` を使います。入力欄で `select` を押してキーボードを開くと `relay type` と `relay type --clear` を使えます。
+
+`tap`、`press`、`swipe`、`pinch`、`adjust`、`key`、`orientation`、`hinge`、`find --scroll`、`type --key` は終了コード 6 で `unsupported_on_platform` になります。逆に `focus` と `button --count`・`--duration` は tvOS 用で、iOS では同じく `unsupported_on_platform` です。`find --hittable` は `hit_test_unavailable` です。[HTTP API の対応範囲](http-api.md#tvos-シミュレータ)
 
 ### 要素をスクロールして探す
 
@@ -101,15 +105,16 @@ relay crashes                                  # 直近 24 時間のクラッシ
 | `ping` / `health` / `foreground` | `GET /ping` / `/health` / `/foreground` | – |
 | `screenshot` | `GET /screenshot` | `-o <file>`（`-` で stdout）、`--format png\|jpeg`、`--quality 0.05–1.0`、`--max-size <px>`、`--scale <px/pt>` |
 | `source` | `GET /source` | `--format json\|text\|compact`、`--filter interactive`、`--max-depth <n>`、`--bundle-id <id>` |
-| `find` | `POST /find` | セレクタ（正規表現の `--label-match`・`--value-match` も可）、`--onscreen` か `--hittable`、`--limit <n>`、`--timeout <s>`、`--gone`、`--require`、`--bundle-id <id>` |
+| `find` | `POST /find` | セレクタ（正規表現の `--label-match`・`--value-match` も可）、`--onscreen` か `--hittable`、`--has-focus`（tvOS のフォーカスがある要素だけ。単独でも可）、`--limit <n>`、`--timeout <s>`、`--gone`、`--require`、`--bundle-id <id>` |
 | `wait` | `POST /wait` | `--stable`、`--for <秒>`、`--timeout <秒>`、`--require`、`--bundle-id <id>`（「[画面が落ち着くまで待つ](screen.md#画面が落ち着くまで待つ)」） |
 | `tap` / `press` | `POST /tap` / `/press` | `<x> <y>` かセレクタ（`--onscreen`・`--hittable` も可）、`--mode private\|xcui`、`--timeout`・`--bundle-id`（セレクタのみ）、`--count 2`（tap のみ。ダブルタップ）、`--duration`（press のみ） |
 | `pinch` | `POST /pinch` | `<x> <y>` かセレクタ、必須 `--scale`、`--radius`、`--duration`、`--mode`、要素のみ `--timeout`・`--bundle-id`（[詳細](http-api.md#ピンチpinch)） |
 | `swipe` | `POST /swipe` | `<x1> <y1> <x2> <y2>`、`--duration`、`--hold`、`--mode` |
 | `adjust` | `POST /adjust` | セレクタ（`--onscreen`・`--hittable` も可）、`--position <0-1>`（スライダー）か `--picker-value <値>`（ピッカーのホイール）、`--timeout <s>`、`--bundle-id <id>` |
 | `type` | `POST /type` | `<text>` か `--stdin`、`--key <name>`（複数可、順に送る）、`--clear`、`--bundle-id` |
+| `focus` | `POST /focus` | tvOS のみ。セレクタ（`--onscreen` も可）、`--select`、`--direction up\|down\|left\|right`、`--max-presses <1-100>`、`--timeout <s>`、`--bundle-id <id>`（[詳細](http-api.md#フォーカスの移動focus)） |
 | `hinge` | `GET /hinge` / `POST /hinge` | 引数なしで角度を読む。角度または `open` / `close` / `half` で設定。実機・ヒンジのない端末は終了コード 6。詳しくは [Duo](screen.md#表示が複数ある端末iphone-duo) |
-| `key` / `button` / `orientation` | `POST /key` / `/button` / `/orientation` | 名前（`key` は `--bundle-id` も可、`orientation` は `landscape` を `landscapeLeft` として送る）。全端末で画面方向の変化を最大 3 秒、その後の安定を最大 1 秒待ち、`ok`・`requested`（指定した姿勢）・`orientation`（画面方向）・`screenChanged` を返す。同じ向き・非対応の向きも終了コード 0（[詳細](http-api.md#エンドポイント)） |
+| `key` / `button` / `orientation` | `POST /key` / `/button` / `/orientation` | 名前（`key` は `--bundle-id` も可、`button` は tvOS で `--count <1-20>`・`--duration <秒>` も可、`orientation` は `landscape` を `landscapeLeft` として送る）。全端末で画面方向の変化を最大 3 秒、その後の安定を最大 1 秒待ち、`ok`・`requested`（指定した姿勢）・`orientation`（画面方向）・`screenChanged` を返す。同じ向き・非対応の向きも終了コード 0（[詳細](http-api.md#エンドポイント)） |
 | `launch` / `terminate` | `POST /launch` / `/terminate` | `<bundle-id>`（`host` も可）、launch では `--console <新規ファイル> [--restart]` |
 | `console status` / `console stop` | Mac 側の採取状態 | `status [<captureID>]`、`stop <captureID>` |
 | `open` | `POST /open` | `<url>`、`--bundle-id <id>`（`host` も可） |
@@ -470,7 +475,7 @@ relay 自身は次の `code` を出します。ランナーは返しません。
 | `runner_unavailable` | `3` | runner.json がない、接続できない、接続が OS に拒否された |
 | `runner_timeout` | `3` | 時間内に応答がない（ランナーは操作を続けていて、終わるまで busy） |
 | `runner_info_invalid` | `1` | runner.json が読めない、url が不正、`host` を解決できない |
-| `runner_bad_response` | ランナーのステータスによる（`8` など） | JSON でない本文のエラー（古いランナー、別のサーバー）で、`status` に HTTP ステータスが入ります。`find --gone` への応答に `gone` がない（`gone` を知らない古いランナー）ときと、`--onscreen`・`--hittable`・`--label-match`・`--value-match` を知らない古いランナーがそれを拒否したときも、この code で終了コード 8 です。 |
+| `runner_bad_response` | ランナーのステータスによる（`8` など） | JSON でない本文のエラー（古いランナー、別のサーバー）で、`status` に HTTP ステータスが入ります。`find --gone` への応答に `gone` がない（`gone` を知らない古いランナー）ときと、`--onscreen`・`--hittable`・`--label-match`・`--value-match`・`--has-focus` を知らない古いランナーがそれを拒否したときと、`/focus` がない（404）、`button --count`・`--duration` の応答に `count`・`duration` がない（1 回だけ押した）古いランナーのときも、この code で終了コード 8 です。 |
 | `screenshot_save_failed` | `1` | 画像を受け取ったが、ファイルに保存できない |
 | `console_requires_restart` | `1` | 起動済みのアプリを採取するには明示的な `--restart` が必要 |
 | `console_unsupported` | `1` | シミュレータ以外を指定した |
@@ -528,6 +533,7 @@ code を返さない古いランナーでは、`401`・`409` のヒントだけ�
 | `remote_view_position_unknown` | `relay screenshot` で位置を確かめ、`relay tap <x> <y>` で座標を指定する |
 | `open_failed` | URL のスキームと、それを扱うアプリが入っているかを確かめる。`--bundle-id <id>` でそのアプリに渡せる |
 | `element_not_adjustable` | `relay find` で要素の型を確かめる。ピッカーは `--type pickerWheel` で列を選ぶ |
+| `focus_unreachable` | 応答の `focused` が今フォーカスのある要素。`relay source --format compact`（`hasFocus`）で確かめ、`relay button` で近くまで動かすか、要素を含むボタンやセルを指定して送り直す |
 | `adjust_failed` | 応答の `value`（と `position`）が今の値で、変わっていることがある。`relay find` で確かめる。ホイールは一覧にある値だけ、段階のあるスライダーは段階の値だけを受け付ける |
 | `not_found` | ランナーが relay より古いかもしれない（`relay start --rebuild` でビルドし直す） |
 
@@ -608,7 +614,7 @@ screenshot --output about.png --scale 1
 | 種類 | 使える手順 |
 | --- | --- |
 | 観察 | `ping`、`health`、`foreground`、`screenshot`、`source`、`find`、`wait --stable` |
-| 操作 | `tap`、`press`、`pinch`、`swipe`、`type`、`key`、`button`、`hinge`、`orientation` |
+| 操作 | `tap`、`press`、`pinch`、`swipe`、`type`、`key`、`button`、`focus`、`hinge`、`orientation` |
 | アプリ | `launch`、`open`、`terminate` |
 | 疑似手順 | `sleep <秒>`（0 < 秒 ≤ 60） |
 

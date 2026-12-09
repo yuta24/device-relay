@@ -399,8 +399,13 @@ final class RelayRunnerUITests: XCTestCase {
       // `cleared` tells the client this runner knows `clear`: an older one ignored it and typed after the text.
       return .json(clear ? ["ok": true, "bundleId": bundleID, "cleared": true] : ["ok": true, "bundleId": bundleID])
     case ("POST", "/button"):
-      try pressButton(RunnerJSON(request.body).string("name"))
-      return ok()
+      return try button(RunnerJSON(request.body))
+    case ("POST", "/focus"):
+      #if os(tvOS)
+      return try focus(RunnerJSON(request.body))
+      #else
+      throw RunnerError.unsupportedOnPlatform("POST /focus is for the tvOS focus engine; tap the element on iOS")
+      #endif
     #if os(iOS)
     case ("POST", "/key"):
       let body = try RunnerJSON(request.body)
@@ -453,7 +458,7 @@ final class RelayRunnerUITests: XCTestCase {
       }
       return ok()
     case (_, "/health"), (_, "/foreground"), (_, "/screenshot"), (_, "/source"), (_, "/tap"), (_, "/press"),
-         (_, "/wait"), (_, "/find"), (_, "/adjust"), (_, "/pinch"), (_, "/swipe"), (_, "/type"), (_, "/key"), (_, "/button"), (_, "/hinge"), (_, "/orientation"), (_, "/launch"),
+         (_, "/wait"), (_, "/find"), (_, "/adjust"), (_, "/pinch"), (_, "/swipe"), (_, "/type"), (_, "/key"), (_, "/button"), (_, "/focus"), (_, "/hinge"), (_, "/orientation"), (_, "/launch"),
          (_, "/open"), (_, "/terminate"), (_, "/shutdown"):
       throw RunnerError.methodNotAllowed
     default:
@@ -1987,7 +1992,60 @@ final class RelayRunnerUITests: XCTestCase {
     #endif
   }
 
-  private func pressButton(_ name: String) throws {
+  /// `/button`: `name`, pressed `count` times, each held `duration` seconds (both tvOS only). The answer repeats
+  /// `count` and `duration` when they were sent, so a client can tell this runner from one that pressed once.
+  private func button(_ body: RunnerJSON) throws -> RunnerHTTPResponse {
+    let name = try body.string("name")
+    guard let count = RunnerRequestValues.buttonCount(body.object["count"]) else {
+      throw RunnerError.invalidField("count: expected an integer in 1...\(RunnerRequestValues.maxButtonCount)")
+    }
+    let duration = try RunnerRequestValues.buttonDuration(body.object["duration"]).get()
+    #if os(iOS)
+    if body.object["count"] != nil || duration != nil {
+      throw RunnerError.unsupportedOnPlatform("/button count and duration are for tvOS remote buttons")
+    }
+    #endif
+    for _ in 0 ..< count {
+      try pressButton(name, duration: duration)
+    }
+    var answer: [String: Any] = ["ok": true]
+    if body.object["count"] != nil { answer["count"] = count }
+    answer["duration"] = duration
+    return .json(answer)
+  }
+
+  #if os(tvOS)
+  /// `/focus`: presses the remote's arrows until the focus is on the element (`RunnerFocus.navigate`).
+  private func focus(_ body: RunnerJSON) throws -> RunnerHTTPResponse {
+    let request: RunnerFocus.Request
+    do { request = try RunnerFocus.Request(json: body.object) }
+    catch { throw RunnerError.invalidField(String(describing: error)) }
+    let bundleID = request.bundleID ?? foregroundApplication().bundleID
+    let application = XCUIApplication(bundleIdentifier: bundleID)
+    let screen = CGRect(origin: .zero, size: self.screen(in: interfaceOrientation()).size)
+    do {
+      let outcome = try RunnerFocus.navigate(
+        request, screen: screen,
+        now: { Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000 },
+        pause: { seconds in
+          let next = Date(timeIntervalSinceNow: seconds)
+          while Date() < next { _ = RunLoop.current.run(mode: .default, before: next) }
+        },
+        snapshot: { try self.elementTree(application, bundleID: bundleID) },
+        press: { try self.pressButton($0.rawValue) }
+      )
+      return .json(outcome.json(bundleID: bundleID))
+    } catch let failure as RunnerElementLookupFailure {
+      throw RunnerError.elementNotResolved(failure)
+    } catch let failure as RunnerFocus.Unreachable {
+      throw RunnerError.focusUnreachable(failure)
+    } catch let error as RunnerElementSelectorError {
+      throw RunnerError.invalidField(error.description)
+    }
+  }
+  #endif
+
+  private func pressButton(_ name: String, duration: TimeInterval? = nil) throws {
     guard let button = RunnerButton(requestName: name) else {
       throw RunnerError.invalidField("name: unsupported button '\(name)'")
     }
@@ -2006,7 +2064,11 @@ final class RelayRunnerUITests: XCTestCase {
     case .home: .home
     case .volumeUp, .volumeDown: throw RunnerError.unsupportedOnPlatform("button '\(name)' is unavailable on tvOS")
     }
-    XCUIRemote.shared.press(remoteButton)
+    if let duration {
+      XCUIRemote.shared.press(remoteButton, forDuration: duration)
+    } else {
+      XCUIRemote.shared.press(remoteButton)
+    }
     #else
     guard button.isSupported(television: false, simulator: Self.isSimulator) else {
       switch button {

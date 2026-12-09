@@ -34,6 +34,7 @@ struct RunnerErrorCodeTests {
       .clearFailed: "clear_failed",
       .elementNotAdjustable: "element_not_adjustable",
       .adjustFailed: "adjust_failed",
+      .focusUnreachable: "focus_unreachable",
       .xcuiFailed: "xcui_failed",
       .internalError: "internal_error"
     ]

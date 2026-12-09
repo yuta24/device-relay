@@ -8,6 +8,14 @@
 
 `relay devices` に tvOS シミュレータが加わりました。`--udid` または `--device` を指定して使います。一覧にプラットフォームを表示し、Apple TV 実機は未対応と表示します。`relay devices` の表には `KIND` と `OS` の間に `PLATFORM` 列が加わり、JSON の各端末には `platform`（`iOS` または `tvOS`）と `supported` が加わります。表の列を位置で読むスクリプトは、列の追加に合わせて直してください。tvOS ではランナーの起動、画面と要素の読み取り、アプリの起動と終了、リモコン 8 ボタン、キーボードを開いた後の文字入力を使えます。タッチ、スクロール探索、スライダーとピッカー、特殊キー、向き変更、ヒンジは iOS 用です。[対応エンドポイント](docs/http-api.md#tvos-シミュレータ)
 
+### tvOS のフォーカスの移動とリモコンの連続押し・長押し
+
+`relay focus <セレクタ>`（HTTP `POST /focus`）を追加しました。方向ボタンを押しては要素ツリーを読み直し、要素までフォーカスを動かします。`--select` で届いた後に `select` を押し、`--direction` でまだ読み込まれていない一覧の先を探します。届かなければ新しい code `focus_unreachable`（終了コード 6）です。[フォーカスの移動](docs/http-api.md#フォーカスの移動focus)
+
+`relay button` に `--count`（続けて押す回数）と `--duration`（押し続ける秒数）、`relay find` に `--has-focus`（セレクタの `hasFocus`）を追加しました。`relay source --format compact` は、フォーカスのある要素の行に `hasFocus` を付けます。1 行の語を位置で読むスクリプトは、この語に合わせてください。`focus` と `button --count`・`--duration` は tvOS 用で、iOS では `unsupported_on_platform`（終了コード 6）です。
+
+ランナーの作り直しが必要です。動作中なら `relay stop` して `relay start --rebuild` で起動し直してください。古いランナーでは、`relay focus`、`--has-focus`、`button --count`・`--duration` が `runner_bad_response`（終了コード 8）になります。エージェントのスキルを入れている場合は、`relay skill install`（または `--global`）で入れ直してください。
+
 ## 0.11.0
 
 ### relay logs の絞り込みと件数制限

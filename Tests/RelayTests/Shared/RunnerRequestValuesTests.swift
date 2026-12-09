@@ -82,6 +82,24 @@ struct RunnerRequestValuesTests {
     #expect(RunnerRequestValues.tapPeriod - RunnerRequestValues.tapDuration <= 0.1)
   }
 
+  /// `count` and `duration` of `/button`.
+  @Test func buttonCountAndDuration() throws {
+    func value(_ text: String) throws -> Any {
+      let object = try JSONSerialization.jsonObject(with: Data("{\"v\":\(text)}".utf8)) as? [String: Any]
+      return try #require(object?["v"])
+    }
+    #expect(RunnerRequestValues.buttonCount(nil) == 1)
+    #expect(RunnerRequestValues.buttonCount(try value("20")) == 20)
+    for bad in ["0", "21", "1.5", "true", "\"2\""] {
+      #expect(RunnerRequestValues.buttonCount(try value(bad)) == nil, "\(bad)")
+    }
+    #expect(try RunnerRequestValues.buttonDuration(nil).get() == nil)
+    #expect(try RunnerRequestValues.buttonDuration(try value("1.5")).get() == 1.5)
+    for bad in ["0", "0.01", "10.5", "true", "\"1\""] {
+      #expect(throws: RunnerError.self, "\(bad)") { try RunnerRequestValues.buttonDuration(try value(bad)).get() }
+    }
+  }
+
   @Test func jpegQualityDefaultsWhenAbsent() {
     #expect(RunnerRequestValues.jpegQuality(nil) == RunnerRequestValues.defaultJPEGQuality)
   }

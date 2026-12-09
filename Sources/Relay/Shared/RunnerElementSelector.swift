@@ -22,6 +22,9 @@ struct RunnerElementSelector: Equatable {
   var index: Int?
   /// Which matches count: all of them (nil), or only those `Visibility` describes. Applied before `index`.
   var visibility: Visibility?
+  /// `hasFocus: true`: only the element the focus engine has focused (tvOS), as `hasFocus` of `/source`. A runner from
+  /// before it rejects it as an unknown key.
+  var hasFocus = false
 
   /// `onscreen: true` and `hittable: true` of the `element` object. A runner from before them rejects them as
   /// unknown keys, so a client never gets an unfiltered answer for a filtered question.
@@ -32,7 +35,9 @@ struct RunnerElementSelector: Equatable {
     case hittable
   }
 
-  static let keys: Set<String> = ["identifier", "label", "type", "value", "labelMatch", "valueMatch", "index", "onscreen", "hittable"]
+  static let keys: Set<String> = [
+    "identifier", "label", "type", "value", "labelMatch", "valueMatch", "index", "onscreen", "hittable", "hasFocus"
+  ]
 
   /// Parses the `element` object. Unknown keys are rejected so a typo (`id`, `text`) isn't silently
   /// dropped and turned into a broader match.
@@ -79,7 +84,8 @@ struct RunnerElementSelector: Equatable {
     } else if try flag("onscreen") {
       visibility = .onscreen
     }
-    guard identifier != nil || label != nil || type != nil || value != nil || labelMatch != nil || valueMatch != nil else {
+    hasFocus = try flag("hasFocus")
+    guard identifier != nil || label != nil || type != nil || value != nil || labelMatch != nil || valueMatch != nil || hasFocus else {
       throw RunnerElementSelectorError.empty
     }
   }
@@ -87,7 +93,7 @@ struct RunnerElementSelector: Equatable {
   init(
     identifier: String? = nil, label: String? = nil, type: String? = nil, value: String? = nil,
     labelMatch: RunnerElementPattern? = nil, valueMatch: RunnerElementPattern? = nil, index: Int? = nil,
-    visibility: Visibility? = nil
+    visibility: Visibility? = nil, hasFocus: Bool = false
   ) {
     self.identifier = identifier
     self.label = label
@@ -97,6 +103,7 @@ struct RunnerElementSelector: Equatable {
     self.valueMatch = valueMatch
     self.index = index
     self.visibility = visibility
+    self.hasFocus = hasFocus
   }
 
   /// A known case name, or the `type<raw>` name `/source` uses for types newer than the table.
@@ -113,6 +120,7 @@ struct RunnerElementSelector: Equatable {
     if let value, node.value != value { return false }
     if let labelMatch, !labelMatch.matches(node.label) { return false }
     if let valueMatch, !valueMatch.matches(node.matchedValue) { return false }
+    if hasFocus, !node.hasFocus { return false }
     return true
   }
 
@@ -243,10 +251,10 @@ enum RunnerElementSelectorError: Error, Equatable, CustomStringConvertible {
   var description: String {
     switch self {
     case .notAnObject: return "element: expected an object"
-    case .empty: return "element: expected at least one of identifier, label, type, value, labelMatch, valueMatch"
+    case .empty: return "element: expected at least one of identifier, label, type, value, labelMatch, valueMatch, hasFocus"
     case .unknownKey(let key):
       return "element: unknown key '\(key)' (expected identifier, label, type, value, labelMatch, valueMatch, index, onscreen, "
-        + "hittable)"
+        + "hittable, hasFocus)"
     case .notAString(let key): return "element.\(key): expected a non-empty string"
     case .unknownType(let type): return "element.type: unknown type '\(type)' (use the type names of /source)"
     case .invalidIndex: return "element.index: expected a non-negative integer"
@@ -519,6 +527,7 @@ extension RunnerElementSelector {
     object["index"] = index
     object["onscreen"] = visibility == .onscreen ? true : nil
     object["hittable"] = visibility == .hittable ? true : nil
+    object["hasFocus"] = hasFocus ? true : nil
     return object
   }
 }

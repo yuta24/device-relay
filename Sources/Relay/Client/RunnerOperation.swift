@@ -23,7 +23,10 @@ enum RunnerOperation: Equatable {
   /// `clear`: empty the field first (`relay type --clear`).
   case type(text: String?, keys: [String], bundleID: String?, clear: Bool = false)
   case key(String, bundleID: String?)
-  case button(String)
+  /// `count` presses one after another, each held `duration` seconds (tvOS remote buttons); nil sends neither key.
+  case button(String, count: Int? = nil, duration: TimeInterval? = nil)
+  /// Moves the focus to an element with the remote's arrows (tvOS, `relay focus`).
+  case focus(RunnerFocus.Request)
   case hinge(Double?)
   case orientation(String)
   case launch(bundleID: String)
@@ -51,6 +54,7 @@ enum RunnerOperation: Equatable {
     case .type: return "type"
     case .key: return "key"
     case .button: return "button"
+    case .focus: return "focus"
     case .hinge: return "hinge"
     case .orientation: return "orientation"
     case .launch: return "launch"
@@ -65,6 +69,7 @@ enum RunnerOperation: Equatable {
     switch self {
     case .scrolling(let base, _): return base.selector
     case .find(let selector, _, _, _, _), .adjust(let selector, _, _, _): return selector
+    case .focus(let request): return request.selector
     case .tap(let touch), .press(let touch), .pinch(let touch, _):
       guard case .element(let selector) = touch.target else { return nil }
       return selector
@@ -138,7 +143,12 @@ enum RunnerOperation: Equatable {
       var body: [String: Any] = ["key": key]
       body["bundleId"] = bundleID
       return .post("/key", body)
-    case .button(let name): return .post("/button", ["name": name])
+    case .button(let name, let count, let duration):
+      var body: [String: Any] = ["name": name]
+      body["count"] = count
+      body["duration"] = duration
+      return .post("/button", body)
+    case .focus(let request): return .post("/focus", request.json)
     case .hinge(let angle): return angle.map { .post("/hinge", ["angle": $0]) } ?? .get("/hinge")
     case .orientation(let name): return .post("/orientation", ["orientation": name])
     case .launch(let bundleID): return .post("/launch", ["bundleId": bundleID])
@@ -180,6 +190,9 @@ enum RunnerOperation: Equatable {
     case .type(let text, let keys, _, let clear):
       return RunnerTyping.wait(text: text ?? "", keyCount: keys.count) + (clear ? RunnerTyping.clearGiveUp : 0)
     case .key: return RunnerTyping.wait(text: "", keyCount: 1)
+    case .button(_, let count, let duration):
+      return Double(count ?? 1) * ((duration ?? 0) + RunnerFocus.pressAllowance)
+    case .focus(let request): return request.answerTime
     default: return 0
     }
   }
@@ -197,6 +210,7 @@ enum RunnerOperation: Equatable {
   var selectorTimeout: TimeInterval {
     switch self {
     case .find(_, _, let timeout, _, _), .adjust(_, _, let timeout, _): return timeout ?? 0
+    case .focus(let request): return request.timeout
     case .tap(let touch), .press(let touch), .pinch(let touch, _): return touch.timeout ?? 0
     default: return 0
     }

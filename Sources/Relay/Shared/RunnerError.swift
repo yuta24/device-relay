@@ -69,6 +69,9 @@ enum RunnerErrorCode: String, CaseIterable {
   /// 422: after `/adjust`, the slider or picker wheel is not at what was asked for (XCUI failed, or the value read
   /// again differs); the answer has the value it shows.
   case adjustFailed = "adjust_failed"
+  /// 422: `/focus` could not move the focus to the element (nothing has the focus, no arrow moves it closer, or it took
+  /// too many presses); the answer says where the focus is.
+  case focusUnreachable = "focus_unreachable"
   /// 422: XCUI reported a failure (a recorded test issue, a snapshot that failed).
   case xcuiFailed = "xcui_failed"
   /// 500: anything else that went wrong in the runner.
@@ -130,6 +133,8 @@ enum RunnerError: Error, CustomStringConvertible {
   case notAdjustable(String, element: RunnerElementMatch)
   /// `/adjust` did not reach its target (422); answered with what the element shows now.
   case adjustFailed(String, RunnerAdjusting.Outcome)
+  /// `/focus` did not get the focus to the element (422); answered with where the focus is.
+  case focusUnreachable(RunnerFocus.Unreachable)
 
   var description: String {
     switch self {
@@ -149,6 +154,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .elementNotResolved(let failure): return failure.message
     case .clearFailed(let failure): return failure.message
     case .notAdjustable(let message, _), .adjustFailed(let message, _): return message
+    case .focusUnreachable(let failure): return failure.message
     }
   }
 
@@ -160,7 +166,8 @@ enum RunnerError: Error, CustomStringConvertible {
     case .internalError, .touchSynthesisError: return 500
     case .typingFailed(_, let status): return status
     case .unsupportedOnPlatform, .touchFailed, .actionFailed, .touchUnreachable, .noKeyboardFocus, .displayUnknown, .windowPositionUnknown,
-         .hitTestUnavailable, .coveredByOtherApp, .elementNotResolved, .openFailed, .clearFailed, .notAdjustable, .adjustFailed: return 422
+         .hitTestUnavailable, .coveredByOtherApp, .elementNotResolved, .openFailed, .clearFailed, .notAdjustable, .adjustFailed,
+         .focusUnreachable: return 422
     }
   }
 
@@ -186,6 +193,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .elementNotResolved(let failure): return failure.code
     case .notAdjustable: return .elementNotAdjustable
     case .adjustFailed: return .adjustFailed
+    case .focusUnreachable: return .focusUnreachable
     }
   }
 
@@ -196,6 +204,7 @@ enum RunnerError: Error, CustomStringConvertible {
   var json: [String: Any] {
     switch self {
     case .elementNotResolved(let failure): return failure.json
+    case .focusUnreachable(let failure): return failure.json
     case .coveredByOtherApp(let covered): return covered.json
     case .clearFailed(let failure):
       var body = code.body(description)

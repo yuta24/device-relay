@@ -313,9 +313,12 @@ struct RunnerElementTreeTests {
     field.hasKeyboardFocus = true
     var tab = element("button", label: "Home", enabled: false)
     tab.selected = true
-    #expect(RunnerElementTree.compactText([field, tab]) == """
+    var cell = element("cell", label: "Item 3")
+    cell.hasFocus = true
+    #expect(RunnerElementTree.compactText([field, tab, cell]) == """
     textField label="Name \\"first\\"\\nline" id="relay.input" value="a/b" frame=16,84,370,34 focused
     button label="Home" frame=16,100,370,44 selected disabled
+    cell label="Item 3" frame=16,100,370,44 hasFocus
 
     """)
   }
