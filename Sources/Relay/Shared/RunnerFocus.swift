@@ -220,6 +220,7 @@ enum RunnerFocus {
       case .blocked:
         return "the focus does not move any closer to the element; it may not take the focus (a text label, a disabled control), "
           + "or the way to it needs a detour"
+      case .maxPresses where element == nil: return "the element did not appear in \(presses) presses"
       case .maxPresses: return "the focus did not reach the element in \(presses) presses"
       }
     }
@@ -295,28 +296,29 @@ enum RunnerFocus {
 
     // The element to go to: wait for it, or with a direction, press that way until it is in the tree.
     let deadline = now() + request.timeout
-    var target: RunnerElementMatch
-    while true {
-      try request.selector.checkPatternTime(in: root)
-      switch Self.target(request.selector, in: root, screen: screen) {
-      case .success(let match):
-        target = match
-      case .failure(let failure) where failure.reason == .notFound && request.direction != nil:
-        guard presses < request.maxPresses else { throw failure }
-        let before = Position(root)
-        guard before != nil else { throw Unreachable(reason: .noFocus, presses: presses) }
-        // An unmoved focus is the end of the list: the element is not there.
-        guard try pressAndSettle(request.direction!.button, from: before) else { throw failure }
-        continue
-      case .failure(let failure) where failure.isRetryable && now() < deadline:
-        pause(RunnerElementLookup.pollInterval)
-        root = try snapshot()
-        continue
-      case .failure(let failure):
-        throw failure
+    func resolve() throws -> RunnerElementMatch {
+      while true {
+        try request.selector.checkPatternTime(in: root)
+        switch Self.target(request.selector, in: root, screen: screen) {
+        case .success(let match):
+          return match
+        case .failure(let failure) where failure.reason == .notFound && request.direction != nil:
+          let before = Position(root)
+          guard before != nil else { throw Unreachable(reason: .noFocus, presses: presses) }
+          guard presses < request.maxPresses else {
+            throw Unreachable(reason: .maxPresses, presses: presses, focused: focused(in: root))
+          }
+          // An unmoved focus is the end of the list: the element is not there.
+          guard try pressAndSettle(request.direction!.button, from: before) else { throw failure }
+        case .failure(let failure) where failure.isRetryable && now() < deadline:
+          pause(RunnerElementLookup.pollInterval)
+          root = try snapshot()
+        case .failure(let failure):
+          throw failure
+        }
       }
-      break
     }
+    var target = try resolve()
 
     var visits: [Position: Int] = [:]
     while let focused = focused(in: root), let position = Position(root) {
@@ -344,9 +346,11 @@ enum RunnerFocus {
         let reason: Unreachable.Reason = presses >= request.maxPresses ? .maxPresses : .blocked
         throw Unreachable(reason: reason, presses: presses, focused: focused, element: target)
       }
-      // Scrolling moves the element too, and a lazily loaded list may have let it go.
+      // Scrolling moves the element too, and a lazily loaded list may have let it go: with a direction, look for it
+      // that way again.
       switch Self.target(request.selector, in: root, screen: screen) {
       case .success(let match): target = match
+      case .failure(let failure) where failure.reason == .notFound && request.direction != nil: target = try resolve()
       case .failure(let failure): throw failure
       }
     }

@@ -202,7 +202,7 @@ curl -s -H "$AUTH" -X POST $R/shutdown
 | `adjust_failed` | 422 | `/adjust` の後、スライダーやホイールが狙いの値にない（ホイールにない値、段階のあるスライダー、6 月 31 日など）。`value`（スライダーは `position` も）に今の値が入る。要素は動いていることがある | `value` を読み、ホイールなら `error` の候補から選び直す。スライダーなら段階に合う値を送る |
 | `clear_failed` | 422 | `/type` の `clear` で、入力欄が空にならなかった。何も入力していない。残りの文字数が `remaining` に入る（文字そのものは入れない） | `/find` の `value` で確かめる。短くなっていれば `clear` を送り直す。変わらなければ、アプリが文字を戻している |
 | `open_failed` | 422 | `/open` で URL を開けなかった: スキームを扱うアプリが入っていない、`bundleId` のアプリで開けない、システムが時間内に答えない | URL のスキームと、扱うアプリが入っているかを確かめる。`bundleId` を指定すると、スキームにかかわらずそのアプリに渡せる |
-| `focus_unreachable` | 422 | `/focus` でフォーカスが要素に届かなかった。`reason` は `noFocus`（フォーカスのある要素がない）、`blocked`（要素に近づく方向ボタンでフォーカスが動かない、または同じ所を回る）、`maxPresses`（押す回数の上限）。`presses`・`focused`（今フォーカスがある要素か `null`）・`element`（目的の要素）が付く | `focused` と `/source` の `hasFocus` で位置を確かめる。`button` で近くまで動かすか、要素を含むボタンやセルを指定する |
+| `focus_unreachable` | 422 | `/focus` でフォーカスが要素に届かなかった。`reason` は `noFocus`（フォーカスのある要素がない）、`blocked`（要素に近づく方向ボタンでフォーカスが動かない、または同じ所を回る）、`maxPresses`（押す回数の上限）。`presses`・`focused`（今フォーカスがある要素か `null`）・`element`（目的の要素。`direction` で探す間に上限に達したときは `null`）が付く | `focused` と `/source` の `hasFocus` で位置を確かめる。`button` で近くまで動かすか、要素を含むボタンやセルを指定する |
 | `xcui_failed` | 422 | XCUI が失敗を報告した（XCTest の issue、要素ツリーの取得の失敗など）。`error` に XCUI の文 | `error` を読み、前面アプリと画面を観察し直す |
 | `internal_error` | 500 | ランナーの内部エラー（JPEG エンコードの失敗、終了処理中など） | 1 回だけ再試行する。続くならランナーのログを見る |
 
@@ -220,7 +220,7 @@ tvOS で、セレクタが選ぶ要素までリモコンの方向ボタンでフ
 | --- | --- |
 | `element` | 要素セレクタ（「[要素セレクタ](elements.md#要素セレクタ)」）。`onscreen` と `index` は使えます。`hittable` は `400` です。1 つに決まらなければ `element_ambiguous`、見つからなければ `element_not_found`、`enabled: false` や frame が空の要素は `element_not_hittable` です |
 | `select` | `true` で、フォーカスが届いた後に `select` を 1 回押します（既定 `false`） |
-| `direction` | 要素がツリーにないとき（長い一覧はセルを順に読み込むため）に押す方向（`up` / `down` / `left` / `right`）。要素が現れるまでその方向を押し、フォーカスが動かなくなったら `element_not_found` です。省くと、要素がなければすぐに（`timeout` の後に）失敗します |
+| `direction` | 要素がツリーにないとき（長い一覧はセルを順に読み込むため）に押す方向（`up` / `down` / `left` / `right`）。要素が現れるまでその方向を押し、フォーカスが動かなくなったら（一覧の終わり）`element_not_found`、現れる前に `maxPresses` に達したら `focus_unreachable`（`reason` は `maxPresses`、`element` は `null`）です。近づく途中で一覧が要素を手放したときも、その方向に探し直します。省くと、要素がなければすぐに（`timeout` の後に）失敗します |
 | `maxPresses` | 方向ボタンを押す回数の上限（1–100、既定 30）。`direction` で探す分も数えます。`select` は数えません |
 | `timeout` | 最初に要素が現れるまで待つ秒数（0–10、既定 0）。`/tap` の `timeout` と同じです |
 | `bundleId` | 対象アプリ。省略時は前面アプリ |
@@ -242,6 +242,7 @@ tvOS で、セレクタが選ぶ要素までリモコンの方向ボタンでフ
 
 - フォーカスを受けない要素（ボタンの外の文字、無効なコントロール）は `blocked` になります。その要素を含むボタンやセルを指定してください。
 - 遠回りが必要な配置（間にフォーカスを受けない領域があり、近づく方向が塞がっている）では `blocked` になることがあります。`relay button` で近くまで動かしてから送り直してください。
+- フォーカスのあるセルが同じ位置・同じ identifier と label のまま中身だけが入れ替わるカルーセル（文字のない画像だけのセルなど）では、動いていても同じ位置に戻ったとみなして `blocked` になることがあります。`relay button --count` で送ってください。
 - `direction` は「フォーカスがある場所からその方向を押す」だけです。別の行にある一覧の要素を探すときは、先にその一覧の要素にフォーカスを移してください。
 
 ## ピンチ（/pinch）

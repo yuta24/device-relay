@@ -29,7 +29,7 @@ relay foreground
 relay stop
 ```
 
-`relay focus <セレクタ>` は、方向ボタンを押しては要素ツリーを読み直し、目的の要素にフォーカスが届くまで動かします。`--select` で届いた後に `select` を押します（iOS のタップに当たります）。要素がまだツリーにない長い一覧では、`--direction right` などで、要素が現れるまでその方向を押します。押す回数は `--max-presses`（既定 30）までです。届かなければ終了コード 6 で `focus_unreachable` になり、応答の `focused` に今の位置が入ります。仕組みと制約は「[フォーカスの移動（/focus）](http-api.md#フォーカスの移動focus)」にあります。
+`relay focus <セレクタ>` は、方向ボタンを押しては要素ツリーを読み直し、目的の要素にフォーカスが届くまで動かします。`--select` で届いた後に `select` を押します（iOS のタップに当たります）。要素がまだツリーにない長い一覧では、`--direction right` などで、要素が現れるまでその方向を押します（一覧の終わりまで来たら `element_not_found`）。押す回数は `--max-presses`（既定 30）までです。届かなければ終了コード 6 で `focus_unreachable` になり、応答の `focused` に今の位置が入ります。仕組みと制約は「[フォーカスの移動（/focus）](http-api.md#フォーカスの移動focus)」にあります。
 
 `button` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送ります。`--count <n>`（1–20）で続けて押し、`--duration <秒>`（0.05–10）で押し続けます。Home の応答後に画面遷移を確認するには `relay foreground` を使います。入力欄で `select` を押してキーボードを開くと `relay type` と `relay type --clear` を使えます。
 

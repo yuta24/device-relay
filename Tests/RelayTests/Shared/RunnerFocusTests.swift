@@ -292,5 +292,44 @@ struct RunnerFocusTests {
     #expect(wait.time >= 1)
     guard case .failure(let late as RunnerElementLookupFailure) = wait.outcome else { Issue.record("expected not found"); return }
     #expect(late.reason == .notFound)
+
+    // Out of presses before the element appears: maxPresses, with no element.
+    let short = run(RunnerFocus.Request(selector: RunnerElementSelector(identifier: "item.6"), direction: .right, maxPresses: 3),
+                    start: "Item 0", tree: row, engine: engine)
+    guard case .failure(let limit as RunnerFocus.Unreachable) = short.outcome else { Issue.record("expected maxPresses"); return }
+    #expect(limit.reason == .maxPresses)
+    #expect(limit.presses == 3)
+    #expect(limit.element == nil)
+    #expect(limit.focused?.node.label == "Item 3")
+    #expect(limit.message == "the element did not appear in 3 presses")
+  }
+
+  @Test func looksAgainInTheDirectionWhenTheListLetsTheElementGo() throws {
+    // Items 0-9 with two on each side of the focus in the tree; on the first look after leaving item 0, item 2 is gone.
+    var dropped = false
+    func row(_ focused: String?) -> RunnerElementNode {
+      let index = Int(focused?.dropFirst(5) ?? "0") ?? 0
+      let drop = index == 1 && !dropped
+      if drop { dropped = true }
+      let items = (max(index - 2, 0) ... min(index + 2, 9)).filter { !(drop && $0 == 2) }.map { item in
+        Self.node("cell", identifier: "item.\(item)", label: "Item \(item)",
+                  frame: CGRect(x: 600 + CGFloat(item - index) * 300, y: 500, width: 260, height: 140), focus: item == index)
+      }
+      return Self.node("application", frame: Self.screen, children: items)
+    }
+    func engine(_ focused: String, _ button: RunnerButton) -> String {
+      let index = Int(focused.dropFirst(5))!
+      return button == .right ? "Item \(min(index + 1, 9))" : focused
+    }
+    let found = run(RunnerFocus.Request(selector: RunnerElementSelector(identifier: "item.2"), direction: .right), start: "Item 0",
+                    tree: row, engine: engine)
+    #expect(try found.outcome.get().presses == 2)
+    #expect(try found.outcome.get().focused.node.label == "Item 2")
+
+    // Without a direction the element is not found.
+    dropped = false
+    let lost = run(RunnerFocus.Request(selector: RunnerElementSelector(identifier: "item.2")), start: "Item 0", tree: row, engine: engine)
+    guard case .failure(let failure as RunnerElementLookupFailure) = lost.outcome else { Issue.record("expected not found"); return }
+    #expect(failure.reason == .notFound)
   }
 }
