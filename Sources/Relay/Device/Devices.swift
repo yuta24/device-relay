@@ -411,8 +411,11 @@ enum DeviceSelector {
     }
     let appleTVs = candidates.filter { $0.isActive && !$0.canSelectAutomatically }
     if !appleTVs.isEmpty {
+      // Name only what is there: under --simulator, never a connected Apple TV.
+      let kinds = [appleTVs.contains { $0.kind == .device } ? "a connected Apple TV" : nil,
+                   appleTVs.contains { $0.kind == .simulator } ? "a booted tvOS simulator" : nil].compactMap { $0 }
       throw SetupError(description: "no iOS device or simulator available for automatic selection\(filterNote); "
-        + "pass --udid or --device to select a connected Apple TV or a booted tvOS simulator" + candidateList(appleTVs) + takenList)
+        + "pass --udid or --device to select \(kinds.joined(separator: " or "))" + candidateList(appleTVs) + takenList)
     }
 
     // Newest runtime first, so the list starts with the simulators worth booting. Include tvOS for explicit selection.

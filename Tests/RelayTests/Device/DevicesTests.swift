@@ -71,6 +71,14 @@ struct DeviceListTests {
     #expect(try DeviceSelector.select(from: targets, udid: nil, name: nil).device.udid == simulatorUDID)
     #expect(try DeviceSelector.select(from: targets, udid: "TV-PHYSICAL", name: nil).device.udid == "TV-PHYSICAL")
     #expect(try DeviceSelector.select(from: targets, udid: nil, name: "My Apple TV").device.udid == "TV-PHYSICAL")
+    // With only the Apple TV connected, the error points at it.
+    #expect {
+      try DeviceSelector.select(from: devices, udid: nil, name: nil)
+    } throws: { error in
+      let message = String(describing: error)
+      return message.contains("pass --udid or --device to select a connected Apple TV") && message.contains("TV-PHYSICAL")
+        && !message.contains("simulator\n")
+    }
   }
 
   @Test func namesRuntimesAndDeviceTypes() {
@@ -249,7 +257,7 @@ struct DeviceSelectorTests {
         try DeviceSelector.select(from: devices, udid: nil, name: nil, simulator: simulator, os: "27.2", session: session)
       } throws: { error in
         let message = String(describing: error)
-        return message.contains("pass --udid or --device to select a connected Apple TV or a booted tvOS simulator")
+        return message.contains("pass --udid or --device to select a booted tvOS simulator")
           && message.contains("Apple TV 4K") && message.contains("TV-SIM")
       }
     }

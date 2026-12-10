@@ -146,7 +146,7 @@ DerivedData は Runner プロジェクトごとに分けるので、別のソー
 | `relay runner install` したもの | `~/.relay/build/installed` です。 |
 | それ以外 | `~/.relay/build/<ディレクトリ名>-<パスのハッシュ>` です。 |
 
-同じプロジェクトの中で iOS シミュレータ用は `DerivedData-sim`、iOS 実機用は `DerivedData-device`、tvOS シミュレータ用は `DerivedData-tvos-sim` に分けます。
+同じプロジェクトの中で iOS シミュレータ用は `DerivedData-sim`、iOS 実機用は `DerivedData-device`、tvOS シミュレータ用は `DerivedData-tvos-sim`、Apple TV の実機用は `DerivedData-tvos-device` に分けます。
 
 Xcode ごとには分けません。`DEVELOPER_DIR` で Xcode を切り替えてビルドすると、SDK のバージョン入りの `.xctestrun` が並びます。
 名前の例は `RelayRunner_iphonesimulator27.2-….xctestrun` です。
