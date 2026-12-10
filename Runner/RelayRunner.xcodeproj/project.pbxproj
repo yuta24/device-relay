@@ -30,6 +30,7 @@
 		11111111111111111111111B /* RunnerCommandGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222230 /* RunnerCommandGate.swift */; };
 		11111111111111111111111C /* RunnerElementSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222231 /* RunnerElementSelector.swift */; };
 		B81111111111111111111111 /* RunnerPinch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82222222222222222222222 /* RunnerPinch.swift */; };
+		F0C5F0C5F0C5F0C5F0C50002 /* RunnerFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C5F0C5F0C5F0C5F0C50001 /* RunnerFocus.swift */; };
 		A91111111111111111111111 /* RunnerScrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92222222222222222222222 /* RunnerScrolling.swift */; };
 		11111111111111111111111D /* RunnerDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222232 /* RunnerDisplays.swift */; };
 		11111111111111111111111E /* RunnerError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222233 /* RunnerError.swift */; };
@@ -58,6 +59,7 @@
 		D70000000000000000000022 /* RunnerElementSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222231 /* RunnerElementSelector.swift */; };
 		D70000000000000000000023 /* RunnerScrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92222222222222222222222 /* RunnerScrolling.swift */; };
 		D70000000000000000000024 /* RunnerPinch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82222222222222222222222 /* RunnerPinch.swift */; };
+		F0C5F0C5F0C5F0C5F0C50003 /* RunnerFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0C5F0C5F0C5F0C5F0C50001 /* RunnerFocus.swift */; };
 		D70000000000000000000025 /* RunnerDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222232 /* RunnerDisplays.swift */; };
 		D70000000000000000000026 /* RunnerError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222233 /* RunnerError.swift */; };
 		D70000000000000000000027 /* RunnerWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222234 /* RunnerWindows.swift */; };
@@ -112,6 +114,7 @@
 		222222222222222222222230 /* RunnerCommandGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerCommandGate.swift; sourceTree = "<group>"; };
 		222222222222222222222231 /* RunnerElementSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerElementSelector.swift; sourceTree = "<group>"; };
 		B82222222222222222222222 /* RunnerPinch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerPinch.swift; sourceTree = "<group>"; };
+		F0C5F0C5F0C5F0C5F0C50001 /* RunnerFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerFocus.swift; sourceTree = "<group>"; };
 		A92222222222222222222222 /* RunnerScrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerScrolling.swift; sourceTree = "<group>"; };
 		222222222222222222222232 /* RunnerDisplays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerDisplays.swift; sourceTree = "<group>"; };
 		222222222222222222222233 /* RunnerError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerError.swift; sourceTree = "<group>"; };
@@ -197,6 +200,7 @@
 				222222222222222222222231 /* RunnerElementSelector.swift */,
 				A92222222222222222222222 /* RunnerScrolling.swift */,
 				B82222222222222222222222 /* RunnerPinch.swift */,
+				F0C5F0C5F0C5F0C5F0C50001 /* RunnerFocus.swift */,
 				222222222222222222222232 /* RunnerDisplays.swift */,
 				222222222222222222222233 /* RunnerError.swift */,
 				222222222222222222222234 /* RunnerWindows.swift */,
@@ -372,6 +376,7 @@
 				11111111111111111111111C /* RunnerElementSelector.swift in Sources */,
 				A91111111111111111111111 /* RunnerScrolling.swift in Sources */,
 				B81111111111111111111111 /* RunnerPinch.swift in Sources */,
+				F0C5F0C5F0C5F0C5F0C50002 /* RunnerFocus.swift in Sources */,
 				11111111111111111111111D /* RunnerDisplays.swift in Sources */,
 				11111111111111111111111E /* RunnerError.swift in Sources */,
 				11111111111111111111111F /* RunnerWindows.swift in Sources */,
@@ -410,6 +415,7 @@
 				D70000000000000000000022 /* RunnerElementSelector.swift in Sources */,
 				D70000000000000000000023 /* RunnerScrolling.swift in Sources */,
 				D70000000000000000000024 /* RunnerPinch.swift in Sources */,
+				F0C5F0C5F0C5F0C5F0C50003 /* RunnerFocus.swift in Sources */,
 				D70000000000000000000025 /* RunnerDisplays.swift in Sources */,
 				D70000000000000000000026 /* RunnerError.swift in Sources */,
 				D70000000000000000000027 /* RunnerWindows.swift in Sources */,

@@ -244,13 +244,18 @@ enum RunnerControl {
     }
     if let selector = resolved.selector, let key = rejectedSelectorKey(response, selector: selector) {
       // An older runner rejects the key as unknown (400), which reads as a mistake in the command line.
-      let options = ["onscreen", "hittable"].contains(key) ? "--onscreen and --hittable" : "--label-match and --value-match"
+      let options = ["onscreen", "hittable"].contains(key) ? "--onscreen and --hittable"
+        : key == "hasFocus" ? "--has-focus" : "--label-match and --value-match"
       return fail(.runnerBadResponse, "the runner rejected \(key) in the element: it predates \(options) "
         + "(relay start --rebuild builds a current one)", exit: .runnerError, to: failureOutput)
     }
     // A runner from before /wait has no such route (404). A current runner's 400 is a real field error.
     if case .pinch = resolved, response.status == 404 {
       return fail(.runnerBadResponse, "the runner has no /pinch; relay start --rebuild builds a current one",
+                  exit: .runnerError, to: failureOutput)
+    }
+    if case .focus = resolved, response.status == 404 {
+      return fail(.runnerBadResponse, "the runner has no /focus; relay start --rebuild builds a current one",
                   exit: .runnerError, to: failureOutput)
     }
     if case .hinge = resolved, response.status == 404 {
@@ -310,6 +315,12 @@ enum RunnerControl {
       // A runner from before `taps` ignored it and tapped once.
       return fail(.runnerBadResponse, "the runner's /tap answer has no taps; it predates tap --count and tapped once "
         + "(relay start --rebuild builds a current one)", exit: .runnerError, to: failureOutput)
+    }
+    if case .button(_, let count, let duration) = resolved, count != nil || duration != nil,
+       !buttonAnswerAcknowledges(response.body, count: count, duration: duration) {
+      // A runner from before them ignored count and duration and pressed once.
+      return fail(.runnerBadResponse, "the runner's /button answer has no count or duration; it predates button --count and "
+        + "--duration and pressed once (relay start --rebuild builds a current one)", exit: .runnerError, to: failureOutput)
     }
     if case .find(_, _, _, _, gone: true) = resolved.baseOperation {
       guard let gone = goneAnswer(response.body) else {
@@ -390,7 +401,7 @@ enum RunnerControl {
     guard response.status == 400, let object = try? JSONSerialization.jsonObject(with: response.body) as? [String: Any],
           let error = object["error"] as? String else { return nil }
     let sent = selector.json
-    return ["onscreen", "hittable", "labelMatch", "valueMatch"].first { sent[$0] != nil && error.contains("element: unknown key '\($0)'") }
+    return ["onscreen", "hittable", "labelMatch", "valueMatch", "hasFocus"].first { sent[$0] != nil && error.contains("element: unknown key '\($0)'") }
   }
 
   /// The `taps` of a `/tap` answer, nil when there is none (one tap, or a runner from before `taps`).
@@ -398,6 +409,14 @@ enum RunnerControl {
     guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
           let taps = object["taps"] as? NSNumber, CFGetTypeID(taps) != CFBooleanGetTypeID() else { return nil }
     return taps.intValue
+  }
+
+  /// Whether a `/button` answer repeats the `count` and `duration` sent, as a runner that knows them does.
+  static func buttonAnswerAcknowledges(_ body: Data, count: Int?, duration: TimeInterval?) -> Bool {
+    guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return false }
+    if let count, object["count"].flatMap(RunnerRequestValues.number) != Double(count) { return false }
+    if let duration, object["duration"].flatMap(RunnerRequestValues.number) != duration { return false }
+    return true
   }
 
   /// The `gone` of a `/find` answer, nil when there is none (a runner from before `gone`).
@@ -470,6 +489,9 @@ enum RunnerControl {
     case .adjustFailed:
       return "the element shows value (and position) in the response, which may have changed: check it with relay find. "
         + "A picker wheel takes only the values it lists; a slider of steps stops only at its steps"
+    case .focusUnreachable:
+      return "focused in the response is where the focus is: check relay source --format compact (hasFocus). Move it "
+        + "closer with relay button, or pick the button or cell that holds the element, then send it again"
     case .openFailed:
       return "check the URL's scheme and that the app that handles it is installed; relay open <url> --bundle-id <id> "
         + "sends it to that app"

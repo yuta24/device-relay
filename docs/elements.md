@@ -18,7 +18,7 @@
 | `children` | 子要素の配列 |
 | `truncated` | `maxDepth` で子要素を省いた要素にだけ付きます（`true`） |
 
-Apple TV シミュレータでは `relay button right` などでフォーカスを動かし、`relay source` の `hasFocus: true` で移動先を確認できます。入力欄を `select` してキーボードを開くと、編集中の要素に `hasKeyboardFocus: true` が付きます。`/find` では `onscreen: true` で画面内を絞れます。`hittable: true` はタッチの hit test に依存するため、tvOS では `422 hit_test_unavailable` を返します。`filter=interactive` は表示範囲と要素の種類で絞り込みます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
+Apple TV シミュレータでは `relay focus <セレクタ>` で目的の要素までフォーカスを動かせます（「[フォーカスの移動（/focus）](http-api.md#フォーカスの移動focus)」）。`relay button right` などで 1 つずつ動かし、`relay source` の `hasFocus: true` や `relay find --has-focus` で移動先を確認することもできます。入力欄を `select` してキーボードを開くと、編集中の要素に `hasKeyboardFocus: true` が付きます。`/find` では `onscreen: true` で画面内を絞れます。`hittable: true` はタッチの hit test に依存するため、tvOS では `422 hit_test_unavailable` を返します。`filter=interactive` は表示範囲と要素の種類で絞り込みます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
 
 実機の計算機での出力の抜粋（`children` の中身を省略。キーはソート順です）:
 
@@ -52,7 +52,7 @@ application label="Settings" frame=0,0,402,874
                   button label="General" id="com.apple.settings.general" frame=16,293,370,52
 ```
 
-- 1 行は、`type`、空でない `label`・`id`（identifier）・`value`・`placeholder`（値は JSON の文字列。改行や `"` を含んでも 1 行に収まります）、`frame=x,y,width,height`（表示の向きのポイントを整数に丸めたもの）、立っているフラグ（`selected`、`focused`＝キーボードのフォーカス、`disabled`、`truncated`）の順です。名前はセレクタのオプション（`--type`・`--label`・`--id`・`--value`）に合わせています。
+- 1 行は、`type`、空でない `label`・`id`（identifier）・`value`・`placeholder`（値は JSON の文字列。改行や `"` を含んでも 1 行に収まります）、`frame=x,y,width,height`（表示の向きのポイントを整数に丸めたもの）、立っているフラグ（`selected`、`hasFocus`＝フォーカスエンジンのフォーカス、`focused`＝キーボードのフォーカス、`disabled`、`truncated`）の順です。名前はセレクタのオプション（`--type`・`--label`・`--id`・`--value`）に合わせています。
 
 ### 操作できる要素だけに絞る（filter=interactive）
 
@@ -132,12 +132,13 @@ searchField label="Search" placeholder="Search" frame=28,808,346,28
 | `element.labelMatch` / `element.valueMatch` | label / value のどこかに一致する正規表現（「[正規表現で探す（labelMatch / valueMatch）](#正規表現で探すlabelmatch--valuematch)」）。正しくない式は `400` |
 | `element.index` | 一致した要素のうち何番目を使うか（0 から。順序は `/source` の JSON と同じ文書順＝親が先の深さ優先）。`onscreen`・`hittable` を付けたときは、残った要素の中で数えます |
 | `element.onscreen` / `element.hittable` | `true` で、画面の中にある要素だけ / 中心を押すとその要素に当たる要素だけを残します（「[画面の中・押せる要素だけに絞る（onscreen / hittable）](#画面の中押せる要素だけに絞るonscreen--hittable)」）。真偽値以外は `400` |
+| `element.hasFocus` | `true` で、フォーカスエンジンのフォーカスがある要素（`/source` の `hasFocus: true`）だけを残します。tvOS でフォーカスの位置を調べるためのもので、これだけでもセレクタになります（`relay find --has-focus`）。真偽値以外は `400`。知らない古いランナーは `400` で拒み、CLI は `runner_bad_response`（終了コード 8）にします |
 | `bundleId` | 対象アプリ。省略時は前面アプリ（`/source` と同じ） |
 | `timeout` | 要素が現れるまで待つ秒数（0–10、既定 0 = 1 回だけ探す）。0.25 秒ごとにスナップショットを取り直します |
 | `limit`（`/find` のみ） | 返す要素の上限（1–100、既定 20）。`count` は常に一致した総数で、上限で切った場合は `truncated: true` |
 | `gone`（`/find` のみ） | `true` で、一致する要素がなくなるまで `timeout` の間待ちます（「[消えるのを待つ（gone）](#消えるのを待つgone)」）。`index` とは組み合わせられません |
 
-- 条件（`identifier`・`label`・`type`・`value`・`labelMatch`・`valueMatch`）は AND で組み合わせ、少なくとも 1 つ必要です（`onscreen`・`hittable` だけでは足りません）。空文字列・文字列以外・未知のキー（`id` など）は `400` です。打ち間違いで条件が黙って消え、意図より広く一致するのを防ぐためです。
+- 条件（`identifier`・`label`・`type`・`value`・`labelMatch`・`valueMatch`・`hasFocus`）は AND で組み合わせ、少なくとも 1 つ必要です（`onscreen`・`hittable` だけでは足りません）。空文字列・文字列以外・未知のキー（`id` など）は `400` です。打ち間違いで条件が黙って消え、意図より広く一致するのを防ぐためです。
 - `identifier`・`label`・`value` は完全一致です。変わるラベルや一部だけわかるラベルは、`labelMatch`・`valueMatch` の正規表現で探します（「[正規表現で探す](#正規表現で探すlabelmatch--valuematch)」）。`identifier` には正規表現はありません。
 - ラベルは `/find`・`/source` の値をそのままコピーしてください。システムの許可ダイアログの `Don’t Allow` はアポストロフィが `’`（U+2019）で、ASCII の `'` を使った `relay tap --label "Don't Allow"` は一致しません。
 - 解決には `/source` と同じ `snapshot()` を使い、frame は表示の向きのポイント（`/tap` と同じ座標系）なので、横向きでもそのまま使えます。タップ位置は「frame と画面の重なる部分」の中心です（画面端で一部が切れたセルも、見えている部分の中心を押します）。iPad のウィンドウでは、frame を画面の座標に変換したうえで、見えているウィンドウとの重なりの中心を押します。タッチは座標指定と同じ経路（`private`、だめなら `xcui`。`mode` も同じ）で送ります。

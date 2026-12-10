@@ -254,6 +254,38 @@ struct RunnerArgumentsTests {
     #expect(throws: ArgumentError.self) { try Arguments.parse(["launch"]) }
   }
 
+  @Test func parsesButtonCountAndDuration() throws {
+    #expect(try operation(["button", "down", "--count", "5"]) == .button("down", count: 5))
+    #expect(try operation(["button", "select", "--duration", "1.5"]) == .button("select", duration: 1.5))
+    #expect(try operation(["button", "right", "--count=2", "--duration=0.05"]) == .button("right", count: 2, duration: 0.05))
+    for arguments in [["button", "down", "--count", "0"], ["button", "down", "--count", "21"], ["button", "down", "--count", "1.5"],
+                      ["button", "select", "--duration", "0"], ["button", "select", "--duration", "10.5"],
+                      ["button", "select", "--duration", "x"]] {
+      #expect(throws: ArgumentError.self, "\(arguments)") { try Arguments.parse(arguments) }
+    }
+  }
+
+  @Test func parsesFocus() throws {
+    #expect(try operation(["focus", "--id", "relay.delta"]) == .focus(RunnerFocus.Request(selector: RunnerElementSelector(identifier: "relay.delta"))))
+    #expect(try operation(["focus", "--label", "Item 20", "--select", "--direction", "right", "--max-presses", "60", "--timeout", "2",
+                           "--bundle-id", "b", "--onscreen", "--index", "1"])
+        == .focus(RunnerFocus.Request(selector: RunnerElementSelector(label: "Item 20", index: 1, visibility: .onscreen), select: true,
+                                      direction: .right, maxPresses: 60, timeout: 2, bundleID: "b")))
+    for arguments in [["focus"], ["focus", "10", "20"], ["focus", "--id", "a", "--hittable"], ["focus", "--id", "a", "--direction", "next"],
+                      ["focus", "--id", "a", "--max-presses", "0"], ["focus", "--id", "a", "--max-presses", "101"],
+                      ["focus", "--id", "a", "--scroll", "down"], ["focus", "--id", "a", "--timeout", "11"]] {
+      #expect(throws: ArgumentError.self, "\(arguments)") { try Arguments.parse(arguments) }
+    }
+  }
+
+  @Test func findsTheFocusedElement() throws {
+    #expect(try operation(["find", "--has-focus"]) == .find(RunnerElementSelector(hasFocus: true), limit: nil, timeout: nil, bundleID: nil))
+    #expect(try operation(["find", "--type", "cell", "--has-focus", "--onscreen"])
+      == .find(RunnerElementSelector(type: "cell", visibility: .onscreen, hasFocus: true), limit: nil, timeout: nil, bundleID: nil))
+    // Only find takes it.
+    #expect(throws: ArgumentError.self) { try Arguments.parse(["tap", "--id", "a", "--has-focus"]) }
+  }
+
   @Test func remoteButtonsAreValidCLIArgumentsAndLimitedToTVOS() throws {
     for name in ["up", "down", "left", "right", "select", "menu", "playPause", "home"] {
       #expect(try operation(["button", name]) == .button(name))

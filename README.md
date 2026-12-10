@@ -135,9 +135,16 @@ relay screenshot --scale 1                            # save a screenshot shrunk
 
 Pick an Apple TV simulator UDID from `relay devices` and run `relay start --background --simulator --udid <UDID>`. The runner supports screenshots, element trees, `find` without touch hit testing, foreground and stability checks, app launch and termination, and opening registered URLs. Physical Apple TV is unsupported.
 
-Use `relay button` with `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, or `home`. Read `hasFocus` in `relay source` after each press. To type, focus a text field and press `select` to open its keyboard. `home` returns when the press completes. Check `relay foreground` for the transition to the Home Screen.
+`relay focus <selector>` moves the focus to an element with the remote's arrow buttons, reading the element tree after each press, and `--select` then presses select (what a tap is on iOS). For an element further along a list that has not loaded yet, add `--direction right` (or another direction). `relay find --has-focus` shows where the focus is.
 
-Touch gestures, scroll searches, slider and picker adjustment, named keyboard keys, orientation changes, and hinge commands are iOS-only. [tvOS endpoint details](docs/http-api.md#tvos-シミュレータ)
+```sh
+relay focus --label "Item 20" --direction right --select
+relay find --has-focus
+```
+
+Use `relay button` with `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, or `home`. `--count 3` presses it three times, and `--duration 1` holds it (a long press of `select` opens a context menu). Read `hasFocus` in `relay source` after each press. To type, focus a text field and press `select` to open its keyboard. `home` returns when the press completes. Check `relay foreground` for the transition to the Home Screen.
+
+Touch gestures, scroll searches, slider and picker adjustment, named keyboard keys, orientation changes, and hinge commands are iOS-only; `relay focus` and `relay button --count` / `--duration` are tvOS-only. [tvOS endpoint details](docs/http-api.md#tvos-シミュレータ)
 
 ## Preparing a physical device (summary)
 
@@ -170,6 +177,7 @@ A physical device needs the following before `relay start`. For details, see [�
 | `relay launch` / `relay terminate` | Launch an app (or bring it to the foreground) / terminate it |
 | `relay open` | Open a URL or deep link (`https://` in Safari, `myapp://` in its app, `--bundle-id` to pick the app) |
 | `relay button` / `relay orientation` | Press a hardware button / change the device orientation |
+| `relay focus` | Move the focus to an element on an Apple TV simulator (`--select` to select it) |
 | `relay run` (experimental) | Run a scenario of one step per line, in order |
 | `relay record start` / `relay record stop` | Record the screen of a simulator or a device connected with USB to an MP4 / stop and print where it was saved (a device needs camera access the first time) |
 | `relay logs` | Print an app's log as JSON (`--since` for the period, `--bundle-id` for the app, `--follow` to keep reading; a device needs an administrator) |

@@ -135,9 +135,16 @@ relay screenshot --scale 1                            # 1 px = 1 pt に縮小し
 
 `relay devices` で Apple TV シミュレータの UDID を調べ、`relay start --background --simulator --udid <UDID>` で起動します。スクリーンショット、要素ツリー、タッチ位置を判定しない `find`、前面アプリ、画面の静止待ち、アプリの起動と終了、登録済み URL を開く操作に対応します。Apple TV の実機は未対応です。
 
-`relay button` で `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送れます。押したあとのフォーカスは `relay source` の `hasFocus` で確かめます。文字を入力するには入力欄にフォーカスを移し、`select` でキーボードを開いてから `relay type` を使います。Home は押し終えると応答するので、ホーム画面への切り替わりは `relay foreground` で確認できます。
+`relay focus <セレクタ>` は、リモコンの方向ボタンを押しては要素ツリーを読み直し、目的の要素までフォーカスを動かします。`--select` を付けると、届いた後に `select` を押します（iOS のタップに当たります）。まだ読み込まれていない一覧の先の要素には、`--direction right` などで探す方向を指定します。今のフォーカスの位置は `relay find --has-focus` でわかります。
 
-タッチ、スクロール探索、スライダー・ピッカー、特殊キー、向きの変更、ヒンジは iOS 用です。[tvOS のエンドポイントの詳細](docs/http-api.md#tvos-シミュレータ)
+```sh
+relay focus --label "Item 20" --direction right --select
+relay find --has-focus
+```
+
+`relay button` で `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送れます。`--count 3` で 3 回続けて押し、`--duration 1` で押し続けます（`select` の長押しでコンテキストメニューが開きます）。押したあとのフォーカスは `relay source` の `hasFocus` で確かめます。文字を入力するには入力欄にフォーカスを移し、`select` でキーボードを開いてから `relay type` を使います。Home は押し終えると応答するので、ホーム画面への切り替わりは `relay foreground` で確認できます。
+
+タッチ、スクロール探索、スライダー・ピッカー、特殊キー、向きの変更、ヒンジは iOS 用です。`relay focus` と `relay button --count`・`--duration` は tvOS 用です。[tvOS のエンドポイントの詳細](docs/http-api.md#tvos-シミュレータ)
 
 ## 実機の準備（要点）
 
@@ -170,6 +177,7 @@ relay screenshot --scale 1                            # 1 px = 1 pt に縮小し
 | `relay launch` / `relay terminate` | アプリを起動（前面化）する / 終了する |
 | `relay open` | URL・ディープリンクを開く（`https://` は Safari、`myapp://` はそのアプリ、`--bundle-id` でアプリを指定） |
 | `relay button` / `relay orientation` | ハードウェアボタンを押す / 端末の向きを変える |
+| `relay focus` | Apple TV シミュレータで、要素までフォーカスを動かす（`--select` で選ぶ） |
 | `relay run`（実験的） | 1 行 1 手順のシナリオを順に実行する |
 | `relay record start` / `relay record stop` | シミュレータか実機（USB 接続）の画面を MP4 に録画する / 止めて保存先を出力する（実機は初回にカメラの許可が要る） |
 | `relay logs` | アプリのログを JSON で出す（`--since` で期間、`--bundle-id` でアプリ、`--follow` で追う。実機は管理者の権限が要る） |

@@ -359,8 +359,8 @@ extension RunnerElementTree {
 
   /// `button label="General" id="com.apple.settings.general" frame=16,380,370,52`: the type, then the
   /// non-empty `label`, `id` (identifier), `value`, and `placeholder` as JSON strings, named like the
-  /// selector options, then the frame (x,y,width,height in whole points) and the `selected`, `focused`
-  /// (keyboard focus), `disabled`, and `truncated` flags that are set.
+  /// selector options, then the frame (x,y,width,height in whole points) and the `selected`, `hasFocus` (the focus
+  /// engine's focus, on tvOS), `focused` (keyboard focus), `disabled`, and `truncated` flags that are set.
   static func compactLine(_ node: RunnerElementNode) -> String {
     var parts = [node.type]
     for (name, value) in [("label", node.label), ("id", node.identifier), ("value", node.value ?? ""),
@@ -371,6 +371,7 @@ extension RunnerElementTree {
       .map { $0.isFinite ? String(Int($0.rounded())) : "0" }
     parts.append("frame=" + frame.joined(separator: ","))
     if node.selected { parts.append("selected") }
+    if node.hasFocus { parts.append("hasFocus") }
     if node.hasKeyboardFocus == true { parts.append("focused") }
     if !node.enabled { parts.append("disabled") }
     if node.truncated { parts.append("truncated") }

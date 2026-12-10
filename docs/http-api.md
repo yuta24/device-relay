@@ -22,7 +22,8 @@
 | `POST /adjust` | `{"element":{"identifier":"volume"},"position":0.5}`、または `{"element":{"type":"pickerWheel","index":0},"pickerValue":"June"}`（`timeout`・`bundleId` は省略可） | スライダーの位置（0〜1）か、ピッカーのホイールの値を設定し、設定した後の値を返します。詳しくは下の「スライダーとピッカー（/adjust）」 |
 | `POST /type` | `{"text":"hello","keys":["return"],"bundleId":"com.apple.Preferences","clear":false}`（`keys`・`bundleId`・`clear` は省略可。`keys` か `clear: true` があれば `text` は省略・空文字でも可。`text` が文字列以外なら `keys` があっても 400） | キーボードのフォーカスがある要素への文字入力。`clear: true` なら先に入力欄を空にし（下の「入力欄を空にする（clear）」）、`text` の後に `keys` を順に送ります。対象の既定は前面アプリ |
 | `POST /key` | `{"key":"return","bundleId":"…"}`（bundleId は省略可） | 特殊キー（`return` / `delete` / `space`）を 1 つ送ります。それ以外のキー名は 400。詳しくは「文字入力と特殊キー」 |
-| `POST /button` | `{"name":"home"}` | iOS のハードウェアボタン、または tvOS のリモコン。`home` は実機では画面下端からのスワイプで代用します（「[ホームと音量ボタン](device.md#ホームと音量ボタン)」を参照） |
+| `POST /button` | `{"name":"home"}`（tvOS では `"count":3`、`"duration":1.0` も可） | iOS のハードウェアボタン、または tvOS のリモコン。`home` は実機では画面下端からのスワイプで代用します（「[ホームと音量ボタン](device.md#ホームと音量ボタン)」を参照）。`count`・`duration` は下の「tvOS シミュレータ」 |
+| `POST /focus` | `{"element":{"identifier":"relay.item.20"},"select":true,"direction":"right"}` | tvOS: リモコンの方向ボタンで、要素までフォーカスを動かします。詳しくは「[フォーカスの移動（/focus）](#フォーカスの移動focus)」 |
 | `GET /hinge` | – | Duo シミュレータの `angle`、`mechanicalAngle`、`display` を読む |
 | `POST /hinge` | `{"angle":90}` | 0〜180°の機械角度を確認し、表示が落ち着くまで待つ。応答は下の「ヒンジ」 |
 | `POST /orientation` | `{"orientation":"portrait\|portraitUpsideDown\|landscapeLeft\|landscapeRight"}` | iOS 端末の姿勢を設定し、 `ok`・`requested`・`orientation`・`screenChanged` を返す。画面方向の変化を最大 3 秒、その後の安定を最大 1 秒待つ（下の「向き」） |
@@ -35,9 +36,12 @@
 
 ### tvOS シミュレータ
 
-Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機は未対応です。
+Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/focus`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機は未対応です。
 
 - `POST /button` の `name` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` です。押下が完了すると `{"ok":true}` を返します。Home の画面遷移には数秒かかることがあるため、遷移先は `GET /foreground` で確認します。
+- `POST /button` の `count`（1–20）で同じボタンを続けて押し、`duration`（0.05–10 秒）で 1 回ずつその秒数押し続けます（`select` の長押しでコンテキストメニューを開くなど）。送ったときは応答に `count`・`duration` が付きます（`{"ok":true,"count":3}`）。iOS では `422 unsupported_on_platform` です。知らない古いランナーは 1 回だけ押して `{"ok":true}` を返すので、CLI は `runner_bad_response`（終了コード 8）にします。
+- `POST /focus` は、目的の要素までフォーカスを動かします（下の「[フォーカスの移動（/focus）](#フォーカスの移動focus)」）。iOS では `422 unsupported_on_platform` です。
+- `/find` の `element` に `"hasFocus": true` を付けると、フォーカスのある要素だけを返します（「[要素セレクタ](elements.md#要素セレクタ)」）。
 - `POST /type` は、入力欄を `select` して開いたキーボードに文字を送ります。`clear: true` は XCTest の文字・キー合成が使えるときに利用できます。
 - `POST /tap`、`/press`、`/swipe`、`/pinch`、`/adjust`、`/key`、`/orientation` と、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` です。`/find` の `scroll`、`/type` の空でない `keys`、`/button` の `volumeUp` / `volumeDown` も同じです。
 - `/find` の `hittable: true` は、タッチ位置の判定がリモコンのフォーカスを表さないため `422 hit_test_unavailable` です。`onscreen: true` で画面内を絞り、`/source` の `hasFocus` でフォーカスを確認できます。
@@ -198,8 +202,48 @@ curl -s -H "$AUTH" -X POST $R/shutdown
 | `adjust_failed` | 422 | `/adjust` の後、スライダーやホイールが狙いの値にない（ホイールにない値、段階のあるスライダー、6 月 31 日など）。`value`（スライダーは `position` も）に今の値が入る。要素は動いていることがある | `value` を読み、ホイールなら `error` の候補から選び直す。スライダーなら段階に合う値を送る |
 | `clear_failed` | 422 | `/type` の `clear` で、入力欄が空にならなかった。何も入力していない。残りの文字数が `remaining` に入る（文字そのものは入れない） | `/find` の `value` で確かめる。短くなっていれば `clear` を送り直す。変わらなければ、アプリが文字を戻している |
 | `open_failed` | 422 | `/open` で URL を開けなかった: スキームを扱うアプリが入っていない、`bundleId` のアプリで開けない、システムが時間内に答えない | URL のスキームと、扱うアプリが入っているかを確かめる。`bundleId` を指定すると、スキームにかかわらずそのアプリに渡せる |
+| `focus_unreachable` | 422 | `/focus` でフォーカスが要素に届かなかった。`reason` は `noFocus`（フォーカスのある要素がない）、`blocked`（要素に近づく方向ボタンでフォーカスが動かない、または同じ所を回る）、`maxPresses`（押す回数の上限）。`presses`・`focused`（今フォーカスがある要素か `null`）・`element`（目的の要素。`direction` で探す間に上限に達したときは `null`）が付く | `focused` と `/source` の `hasFocus` で位置を確かめる。`button` で近くまで動かすか、要素を含むボタンやセルを指定する |
 | `xcui_failed` | 422 | XCUI が失敗を報告した（XCTest の issue、要素ツリーの取得の失敗など）。`error` に XCUI の文 | `error` を読み、前面アプリと画面を観察し直す |
 | `internal_error` | 500 | ランナーの内部エラー（JPEG エンコードの失敗、終了処理中など） | 1 回だけ再試行する。続くならランナーのログを見る |
+
+## フォーカスの移動（/focus）
+
+tvOS で、セレクタが選ぶ要素までリモコンの方向ボタンでフォーカスを動かします。押すたびに要素ツリーを読み直し、今フォーカスがある要素（`hasFocus` が付いた一番深い要素）の frame から目的の要素の frame へ向かう方向を押します。iOS の `/tap` に当たる操作は、`select: true` を付けた `/focus` です。
+
+```json
+{"element":{"identifier":"relay.delta"}}
+{"element":{"label":"Bravo"},"select":true}
+{"element":{"identifier":"relay.item.20"},"direction":"right","select":true,"maxPresses":40}
+```
+
+| キー | 内容 |
+| --- | --- |
+| `element` | 要素セレクタ（「[要素セレクタ](elements.md#要素セレクタ)」）。`onscreen` と `index` は使えます。`hittable` は `400` です。1 つに決まらなければ `element_ambiguous`、見つからなければ `element_not_found`、`enabled: false` や frame が空の要素は `element_not_hittable` です |
+| `select` | `true` で、フォーカスが届いた後に `select` を 1 回押します（既定 `false`） |
+| `direction` | 要素がツリーにないとき（長い一覧はセルを順に読み込むため）に押す方向（`up` / `down` / `left` / `right`）。要素が現れるまでその方向を押し、フォーカスが動かなくなったら（一覧の終わり）`element_not_found`、現れる前に `maxPresses` に達したら `focus_unreachable`（`reason` は `maxPresses`、`element` は `null`）です。近づく途中で一覧が要素を手放したときも、その方向に探し直します。省くと、要素がなければすぐに（`timeout` の後に）失敗します |
+| `maxPresses` | 方向ボタンを押す回数の上限（1–100、既定 30）。`direction` で探す分も数えます。`select` は数えません |
+| `timeout` | 最初に要素が現れるまで待つ秒数（0–10、既定 0）。`/tap` の `timeout` と同じです |
+| `bundleId` | 対象アプリ。省略時は前面アプリ |
+
+- **届いたとみなす位置**: フォーカスがある要素が、目的の要素そのもの、その子孫、またはその祖先（目的の文字を含むボタンやセル）のとき。セレクタに一致した要素どうしが親子のときは外側だけを数えるので、`{"label":"Bravo"}` はボタン「Bravo」とその中の文字の両方に一致しても、ボタンを選びます。
+- **押す方向**: frame が重ならない軸を先に、両方なら縦を先に押します（tvOS の画面は棚が縦に並ぶため）。押してから最大 1 秒、フォーカスが動くのを待ちます。動かなければ別の軸を試し、どれも動かなければ `blocked` です。同じ位置に 3 回戻ったときも `blocked` です。
+- **画面の外の要素**: ツリーにある要素なら、画面の外でも frame に向かって押します。フォーカスエンジンがスクロールします。
+- **時間**: シミュレータでは 1 回の押下と読み直しで 0.3–0.4 秒です（tvOS 27.2 で、17 回押して 6.3 秒）。動かない方向を押すと、その 1 回で約 1 秒待ちます。
+
+成功の応答:
+
+```json
+{"ok":true,"bundleId":"dev.devicerelay.local.RelayRunnerHost","presses":2,"select":true,
+ "element":{"index":0,"type":"button","identifier":"relay.delta","label":"Delta",…},
+ "focused":{"index":0,"type":"button","identifier":"relay.delta","label":"Delta",…}}
+```
+
+`presses` は押した方向ボタンの回数、`element` は目的の要素、`focused` は最後にフォーカスがあった要素です（目的の要素の子孫や祖先のこともあります）。フォーカスが届かなかったときは `422 focus_unreachable` で、`reason`・`presses`・`focused`・`element` が付きます（「[エラーの形式と code](#エラーの形式と-code)」）。
+
+- フォーカスを受けない要素（ボタンの外の文字、無効なコントロール）は `blocked` になります。その要素を含むボタンやセルを指定してください。
+- 遠回りが必要な配置（間にフォーカスを受けない領域があり、近づく方向が塞がっている）では `blocked` になることがあります。`relay button` で近くまで動かしてから送り直してください。
+- フォーカスのあるセルが同じ位置・同じ identifier と label のまま中身だけが入れ替わるカルーセル（文字のない画像だけのセルなど）では、動いていても同じ位置に戻ったとみなして `blocked` になることがあります。`relay button --count` で送ってください。
+- `direction` は「フォーカスがある場所からその方向を押す」だけです。別の行にある一覧の要素を探すときは、先にその一覧の要素にフォーカスを移してください。
 
 ## ピンチ（/pinch）
 

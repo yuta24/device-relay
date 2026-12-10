@@ -307,7 +307,7 @@ xcodebuild の出力に `RELAY_RUNNER_READY port=8100 addresses=en0=…,utun3=�
 
 ## 検証用のホストアプリ
 
-`RelayRunnerTV` スキームのホストは、リモコンで選べるボタンと検索欄を並べた tvOS 用の画面です。`relay launch host` で開き、方向キーのあとで `source` の `hasFocus` を読みます。検索欄で `select` を押すと文字入力を試せます。以下は iOS 用のホストです。
+`RelayRunnerTV` スキームのホストは、リモコンで選べるボタンと検索欄、横に並んだ 30 個のセル（`relay.item.0`〜`relay.item.29`、画面に入った分だけ読み込まれる）を並べた tvOS 用の画面です。`relay launch host` で開き、方向キーのあとで `source` の `hasFocus` を読みます。ボタンやセルを選ぶと `relay.status` に `Selected: <名前>`、ボタンで `select` を長押しすると `Long pressed: <名前>` と出ます。`relay focus --id relay.item.20 --direction right --select` は、セルにフォーカスがあるときに、読み込まれていないセルまで探して選びます。検索欄で `select` を押すと文字入力を試せます。以下は iOS 用のホストです。
 
 実機で他のアプリやデータに触れずに文字入力を試せるよう、RelayRunnerHost（`<接頭辞>.RelayRunnerHost`）に入力欄とラベルを置いています。ランナーの起動時に一緒にインストールされるので、`/launch`（`relay launch host`）で前面に出して使います。`relay start` はそのバンドル ID を runner.json の `hostBundleID` に書きます。
 

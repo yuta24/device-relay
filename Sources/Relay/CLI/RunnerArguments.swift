@@ -17,6 +17,9 @@ extension Arguments {
     "adjust": selectorOptions.union(["--position", "--picker-value", "--timeout", "--bundle-id"]),
     "type": ["--key", "--bundle-id"],
     "key": ["--bundle-id"],
+    "button": ["--count", "--duration"],
+    "focus": selectorOptions.subtracting(["--scroll", "--max-swipes", "--in"])
+      .union(["--direction", "--max-presses", "--timeout", "--bundle-id"]),
     "launch": ["--console"],
     "open": ["--bundle-id"]
   ]
@@ -26,7 +29,8 @@ extension Arguments {
     "wait": ["--stable", "--require"],
     "launch": ["--restart"],
     "type": ["--stdin", "--clear"],
-    "find": selectorFlags.union(["--require", "--gone"]),
+    "find": selectorFlags.union(["--require", "--gone", "--has-focus"]),
+    "focus": ["--onscreen", "--select"],
     "tap": selectorFlags,
     "press": selectorFlags,
     "pinch": selectorFlags,
@@ -92,6 +96,8 @@ extension Arguments {
     parser.onscreen = givenFlags.contains("--onscreen")
     parser.hittable = givenFlags.contains("--hittable")
     parser.clear = givenFlags.contains("--clear")
+    parser.hasFocus = givenFlags.contains("--has-focus")
+    parser.select = givenFlags.contains("--select")
     var operation = try parser.operation()
     if let direction = try parser.string("--scroll") {
       guard let selector = operation.selector else { throw ArgumentError(description: "--scroll needs an element selector") }
@@ -240,7 +246,8 @@ extension Arguments {
       Prints the element tree of the foreground app (or --bundle-id). --max-depth 0 is the root only.
       --format compact prints one line per element: the type, then label="..", id="..", value="..", and
       placeholder=".." when not empty, frame=x,y,width,height (points), and the flags that apply:
-      selected, focused (keyboard focus), disabled, truncated (children cut off by --max-depth).
+      selected, hasFocus (the focus on tvOS), focused (keyboard focus), disabled, truncated (children
+      cut off by --max-depth).
       --filter interactive lists only the enabled controls on screen that a selector can name (buttons,
       cells, text fields, switches, ...; not keyboard keys), as a flat list of elements (json) or lines
       (compact).
@@ -264,7 +271,7 @@ extension Arguments {
       """
     ),
     "find": (
-      "relay find <selector> [--onscreen | --hittable] [--limit 20] [--timeout <s>] [--gone] [--require]\n      [--bundle-id <id>]",
+      "relay find <selector> [--onscreen | --hittable] [--has-focus] [--limit 20] [--timeout <s>]\n      [--gone] [--require] [--bundle-id <id>]",
       """
       Lists the elements that match every given condition (at most --limit, 1-100). --timeout
       waits up to 10 seconds for a match. Prints {"ok":true,"bundleId":..,"count":n,"elements":[{"index",
@@ -283,6 +290,8 @@ extension Arguments {
       reachable) and adds "gone":true|false to the answer; --gone --require is exit 6 when one is still
       there ({"ok":false,"code":"element_still_present",...}). --gone cannot take --index. The app is
       the one in front when find starts, as with --timeout.
+      --has-focus keeps only the element the focus is on (tvOS; hasFocus in relay source), and may be
+      the whole selector: relay find --has-focus prints where the focus is.
       """
     ),
     "tap": (
@@ -356,11 +365,34 @@ extension Arguments {
       """
     ),
     "key": ("relay key return|delete|space [--bundle-id <id>]", "Sends one special key to the element with keyboard focus on iOS."),
-    "button": ("relay button <NAME>", """
+    "button": ("relay button <NAME> [--count <n>] [--duration <s>]", """
     iOS: home, volumeUp, volumeDown (volume buttons on physical devices only).
     tvOS Simulator: up, down, left, right, select, menu, playPause, home.
     The response means the press completed. Home can take a few seconds to switch apps.
+    tvOS only: --count presses the button 1-\(RunnerRequestValues.maxButtonCount) times in a row (down --count 5
+    moves the focus five rows), and --duration holds each press for \(RunnerRequestValues.buttonDurationRange.lowerBound)-\(Int(RunnerRequestValues.buttonDurationRange.upperBound)) seconds (select
+    --duration 1 is a long press, for a context menu). The answer adds count and duration. On iOS they
+    are exit 6 (unsupported_on_platform); an older runner is runner_bad_response (exit 8).
     """),
+    "focus": (
+      "relay focus <selector> [--select] [--direction up|down|left|right] [--max-presses 30]\n      [--timeout <s>] [--bundle-id <id>] [--onscreen]",
+      """
+      tvOS: moves the focus to the element the selector picks by pressing the remote's arrows, reading
+      the element tree after each press, and with --select presses select once it is there (what a tap
+      is on iOS). The focus counts as there when it is on the element, inside it, or on the button or
+      cell around it (a --label of the text in a cell works). The element may be off the screen if it
+      is in the tree; when it is not (a long list loads its cells as they come), --direction presses
+      that way until it appears, and fails with element_not_found (exit 6) when the focus stops moving.
+      Each press waits up to \(Int(RunnerFocus.settleLimit)) s for the focus to move. --max-presses (1-\(RunnerFocus.maxPresses), default \(RunnerFocus.defaultMaxPresses)) counts
+      every arrow press. --timeout (up to 10 s) waits for the element before the first press.
+      Prints {"ok":true,"bundleId":..,"presses":n,"element":{..},"focused":{..},"select":bool}.
+      When the focus cannot get there it is exit 6 with code focus_unreachable and reason noFocus
+      (nothing has the focus), blocked (no arrow toward it moves the focus, or the presses go round),
+      or maxPresses, with presses, focused (where the focus is), and element. Elements that never take
+      the focus (a text label alone, a disabled control) are blocked. iOS is exit 6
+      (unsupported_on_platform); an older runner is runner_bad_response (exit 8; relay start --rebuild).
+      """
+    ),
     "hinge": (
       "relay hinge [0...180|open|close|half]",
       """
@@ -665,7 +697,7 @@ extension Arguments {
 
   static let runnerCommandOrder = [
     "ping", "health", "foreground", "screenshot", "source", "find", "wait", "tap", "press", "pinch", "swipe", "adjust",
-    "type", "key", "button", "hinge", "orientation", "launch", "open", "terminate", "shutdown"
+    "type", "key", "button", "focus", "hinge", "orientation", "launch", "open", "terminate", "shutdown"
   ]
 
   /// The runner commands the overall usage lists: all of them. `relay shutdown` comes last, with a note
@@ -745,6 +777,10 @@ private struct RunnerArgumentValues {
   var hittable = false
   /// `relay type --clear`.
   var clear = false
+  /// `relay find --has-focus`: only the element with the focus (tvOS).
+  var hasFocus = false
+  /// `relay focus --select`.
+  var select = false
 
   func operation() throws -> RunnerOperation {
     switch command {
@@ -863,7 +899,26 @@ private struct RunnerArgumentValues {
     case "key":
       return .key(try key(try positional(1, "a key name (\(RunnerKey.supportedNames))")[0]), bundleID: try string("--bundle-id"))
     case "button":
-      return .button(try choice(try positional(1, "a button name")[0], "button", Arguments.buttons))
+      let name = try choice(try positional(1, "a button name")[0], "button", Arguments.buttons)
+      let maxCount = RunnerRequestValues.maxButtonCount
+      let count = try integer("--count", "an integer in 1...\(maxCount)") { (1 ... maxCount).contains($0) }
+      let range = RunnerRequestValues.buttonDurationRange
+      let duration = try number("--duration", "seconds in \(range.lowerBound)...\(range.upperBound)") { range.contains($0) }
+      return .button(name, count: count, duration: duration)
+    case "focus":
+      _ = try positional(0, "an element selector, not arguments")
+      guard let selector = try selector() else {
+        throw ArgumentError(description: "focus requires an element selector (\(Self.selectorOptionList))")
+      }
+      var object: [String: Any] = ["element": selector.json]
+      object["select"] = select ? true : nil
+      object["direction"] = try oneOf("--direction", RunnerFocus.Direction.allCases.map(\.rawValue))
+      let maxPresses = RunnerFocus.maxPresses
+      object["maxPresses"] = try integer("--max-presses", "an integer in 1...\(maxPresses)") { (1 ... maxPresses).contains($0) }
+      object["timeout"] = try timeout()
+      object["bundleId"] = try string("--bundle-id")
+      do { return .focus(try RunnerFocus.Request(json: object)) }
+      catch { throw ArgumentError(description: String(describing: error)) }
     case "hinge":
       guard positionals.count <= 1 else { throw ArgumentError(description: "hinge takes at most one angle") }
       guard let text = positionals.first else { return .hinge(nil) }
@@ -977,12 +1032,13 @@ private struct RunnerArgumentValues {
     for (option, key) in Self.selectorKeys {
       object[key] = try string(option)
     }
-    if (onscreen || hittable) && object.isEmpty {
+    if (onscreen || hittable) && object.isEmpty && !hasFocus {
       throw ArgumentError(description: "--onscreen and --hittable narrow an element selector; give \(Self.selectorOptionList) too")
     }
     object["index"] = try integer("--index", "a non-negative integer") { $0 >= 0 }
     object["onscreen"] = onscreen ? true : nil
     object["hittable"] = hittable ? true : nil
+    object["hasFocus"] = hasFocus ? true : nil
     guard !object.isEmpty else { return nil }
     do {
       return try RunnerElementSelector(json: object)

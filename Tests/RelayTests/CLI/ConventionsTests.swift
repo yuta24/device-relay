@@ -141,7 +141,7 @@ struct JSONFlagTests {
       ["ping"], ["health"], ["foreground"], ["screenshot", "-o", "/tmp/a.png"], ["source", "--format", "compact"],
       ["find", "--label", "OK"], ["wait", "--stable"], ["tap", "1", "2"], ["tap", "--label", "OK"], ["press", "1", "2"], ["swipe", "1", "2", "3", "4"],
       ["adjust", "--id", "volume", "--position", "0.5"], ["pinch", "1", "2", "--scale", "2"],
-      ["type", "hello"], ["key", "return"], ["button", "home"], ["hinge", "half"], ["orientation", "portrait"], ["launch", "com.example"],
+      ["type", "hello"], ["key", "return"], ["button", "home"], ["focus", "--id", "relay.delta"], ["hinge", "half"], ["orientation", "portrait"], ["launch", "com.example"],
       ["open", "myapp://item/1"], ["open", "https://example.com", "--bundle-id", "com.example"], ["terminate", "com.example"],
       ["shutdown"]
     ]
@@ -299,6 +299,24 @@ struct FailureJSONTests {
     // A runner from before gone answers without it, and 1 is not a boolean.
     #expect(RunnerControl.goneAnswer(Data(#"{"count":0,"elements":[]}"#.utf8)) == nil)
     #expect(RunnerControl.goneAnswer(Data(#"{"gone":1}"#.utf8)) == nil)
+  }
+
+  /// A runner from before count and duration answers /button with {"ok":true}, having pressed once.
+  @Test func buttonCountAndDurationNeedTheRunnerToRepeatThem() {
+    let current = Data(#"{"count":3,"duration":1.5,"ok":true}"#.utf8)
+    #expect(RunnerControl.buttonAnswerAcknowledges(current, count: 3, duration: 1.5))
+    #expect(RunnerControl.buttonAnswerAcknowledges(current, count: 3, duration: nil))
+    #expect(!RunnerControl.buttonAnswerAcknowledges(Data(#"{"ok":true}"#.utf8), count: 3, duration: nil))
+    #expect(!RunnerControl.buttonAnswerAcknowledges(Data(#"{"ok":true}"#.utf8), count: nil, duration: 1))
+    #expect(!RunnerControl.buttonAnswerAcknowledges(current, count: 2, duration: nil))
+  }
+
+  /// A runner from before hasFocus rejects it as an unknown key of the element.
+  @Test func anOlderRunnerRejectingHasFocusIsABadResponse() {
+    let old = RunnerResponse(status: 400, body: Data(
+      #"{"ok":false,"code":"invalid_request","error":"invalid field: element: unknown key 'hasFocus' (expected identifier)"}"#.utf8))
+    #expect(RunnerControl.rejectedSelectorKey(old, selector: RunnerElementSelector(hasFocus: true)) == "hasFocus")
+    #expect(RunnerControl.rejectedSelectorKey(old, selector: RunnerElementSelector(label: "A")) == nil)
   }
 
   /// A runner from before clear answers /type without cleared, having typed after what the field held.
