@@ -94,7 +94,7 @@ struct RunnerFocusTests {
       #expect(throws: RunnerFocus.Invalid.self, "\(json)") { try RunnerFocus.Request(json: json) }
     }
     // The answer allows every press its settling and the wait for the element.
-    #expect(plain.answerTime == 30 * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance))
+    #expect(plain.answerTime == RunnerFocus.focusWait + 30 * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance))
   }
 
   @Test func choosesArrowsTowardTheElement() {
@@ -191,7 +191,7 @@ struct RunnerFocusTests {
     #expect(result.pressed == [.down, .right, .down])
   }
 
-  @Test func reportsWhyTheFocusCannotGetThere() {
+  @Test func reportsWhyTheFocusCannotGetThere() throws {
     // A label never takes the focus: the arrows toward it stop moving.
     let label = run(RunnerFocus.Request(selector: RunnerElementSelector(identifier: "relay.status")), start: "Alpha")
     guard case .failure(let error as RunnerFocus.Unreachable) = label.outcome else {
@@ -207,6 +207,15 @@ struct RunnerFocusTests {
     guard case .failure(let noFocus as RunnerFocus.Unreachable) = none.outcome else { Issue.record("expected noFocus"); return }
     #expect(noFocus.reason == .noFocus)
     #expect(noFocus.json["focused"] is NSNull)
+    #expect(none.time >= RunnerFocus.focusWait)
+
+    // An app just launched places its focus a moment later: wait for it.
+    var looks = 0
+    let late = run(RunnerFocus.Request(selector: RunnerElementSelector(label: "Delta")), start: "Alpha", tree: { focused in
+      looks += 1
+      return Self.grid(focused: looks < 4 ? nil : focused)
+    })
+    #expect(try late.outcome.get().focused.node.label == "Delta")
 
     let short = run(RunnerFocus.Request(selector: RunnerElementSelector(label: "Delta"), maxPresses: 1), start: "Alpha")
     guard case .failure(let limit as RunnerFocus.Unreachable) = short.outcome else { Issue.record("expected maxPresses"); return }

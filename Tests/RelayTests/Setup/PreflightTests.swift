@@ -21,6 +21,10 @@ struct DeviceChecksTests {
     let checks = DeviceChecks.checks(for: phone, locked: true, includeHints: true)
     #expect(checks.filter { $0.status == .warning }.map(\.title) == ["disk image", "lock", "UI Automation"])
     #expect(!checks.contains { $0.status == .problem })
+    var television = phone
+    television.platform = .tvOS
+    #expect(DeviceChecks.checks(for: television, locked: true, includeHints: true).filter { $0.status == .warning }.map(\.title)
+      == ["disk image", "lock"])
   }
 
   @Test func checksSimulatorRuntimes() {

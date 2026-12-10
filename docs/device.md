@@ -5,9 +5,40 @@
 
 ## Apple TV シミュレータ
 
-`relay devices` で表示するプラットフォームは `tvOS` です。`relay start --simulator --udid <UDID>` でシミュレータを選びます。Apple TV の実機は未対応です。一覧では `unsupported` と表示し、明示的に選ぶと `start`、`doctor`、`logs`、`crashes`、`install`、`uninstall` は未対応と伝えます。ランナーの端末を使う `record start` も、対象が Apple TV 実機なら録画を拒みます。シミュレータでは、これらのコマンドと `launch --console` を iOS シミュレータと同じように使えます（Xcode 27.2 と tvOS 27.2 の Apple TV 4K、at 1080p で確認）。
+`relay devices` で表示するプラットフォームは `tvOS` です。`relay start --simulator --udid <UDID>` でシミュレータを選びます。Mac 側で動く `install`、`uninstall`、`launch --console`、`record`、`logs`、`crashes` も iOS シミュレータと同じように使えます（Xcode 27.2 と tvOS 27.2 の Apple TV 4K、at 1080p で確認）。実機は「[Apple TV の実機](#apple-tv-の実機)」を参照してください。
 
-`relay button up|down|left|right|select|menu|playPause|home` は XCTest の公開 API `XCUIRemote.shared.press` で 1 回ずつ押します。Home は押下の終了後に応答し、ホーム画面は前面のアプリが HeadBoard または PineBoard になることで確認できます。[対応コマンドと制約](http-api.md#tvos-シミュレータ)
+`relay button up|down|left|right|select|menu|playPause|home` は XCTest の公開 API `XCUIRemote.shared.press` で 1 回ずつ押します。Home は押下の終了後に応答し、ホーム画面は前面のアプリが HeadBoard または PineBoard になることで確認できます。実機では、Apple TV の設定によって Home ボタンで TV App（`com.apple.TVWatchList`）が開きます。[対応コマンドと制約](http-api.md#tvos-シミュレータ)
+
+## Apple TV の実機
+
+Apple TV は USB でつながらないため、Mac と同じネットワークでペアリングし、CoreDevice トンネル越しにランナーと通信します。Apple TV 4K（第 3 世代）、tvOS 27.2.1、Xcode 27.2 で確認しました。
+
+1. Mac と Apple TV を同じネットワークにつなぎます。端末どうしの通信を遮るネットワーク（ゲスト Wi-Fi など）では見つかりません。
+2. Apple TV で 設定 > リモコンとデバイス > リモート App とデバイス を開いたままにします。
+3. Xcode の Window > Devices and Simulators で Apple TV を選んで Pair を押し、Apple TV に出たコードを入力します。開発用ディスクイメージの準備が終わるまで待ちます。
+4. Xcode > Settings > Accounts で署名する Team のアカウントにサインインします。
+5. Apple TV を Team に登録します。未登録のままだと `relay start` のビルドが `Device "<名前>" isn't registered in your developer account` で失敗します。Xcode でランナーのプロジェクトを Apple TV 向けにビルドするか、次のコマンドを 1 回実行すると、登録と tvOS 用のプロファイルの作成をします（`<UDID>`・`<TEAM_ID>` は自分のもの、接頭辞は `relay start` が表示する `runner host app` に合わせます）。
+
+```sh
+xcrun xcodebuild build-for-testing -project Runner/RelayRunner.xcodeproj -scheme RelayRunnerTV \
+  -destination id=<UDID> -derivedDataPath /tmp/relay-register -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  RELAY_DEVELOPMENT_TEAM=<TEAM_ID> RELAY_BUNDLE_ID_PREFIX=dev.devicerelay.<team id の小文字>
+```
+
+6. `relay start --udid <UDID>`（または `--device "<名前>"`）で起動します。Apple TV は自動選択の候補に入らないので、必ず指定します。
+
+`relay devices` は、トンネルが張られていない Apple TV を `disconnected` と表示します。`relay start` や `xcrun devicectl device info details --device <UDID>` を実行するとトンネルが張られ、`connected` になります。
+
+使えるもの:
+
+- ランナーの操作は Apple TV シミュレータと同じです（画面、要素ツリー、`focus`、`button`（`--count`・`--duration`）、キーボードを開いた後の `type`・`type --clear`、`launch`、`terminate`、`open`、`wait`）。実測では、スクリーンショットが約 190 ms、要素ツリーが約 300 ms、リモコンの 1 回の押下が約 320 ms でした。
+- `install`・`uninstall`（`-sdk appletvos` でビルドして署名したアプリ）と `crashes` は `devicectl` を使います。`logs` は iOS の実機と同じく管理者の権限が要ります（[ログとクラッシュ記録](cli.md#ログとクラッシュ記録relay-logs--relay-crashes)）。
+
+使えないもの:
+
+- `record`: 実機の録画は USB でつないだ端末の画面を取り込むため、Apple TV は録れません。スクリーンショットで代わりに残してください。
+- `launch --console`: iOS の実機と同じくシミュレータだけです。
+- `relay doctor` は、tvOS では UI オートメーションの項目を出しません（設定を変えずにランナーが動きます）。
 
 ## 実機
 

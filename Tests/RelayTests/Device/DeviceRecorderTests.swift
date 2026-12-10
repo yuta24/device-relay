@@ -25,7 +25,8 @@ struct DeviceCaptureTests {
   @Test func aPhysicalAppleTVCannotBeRecorded() throws {
     let appleTV = Device(name: "Apple TV", udid: "TV-1", kind: .device, state: "connected",
                          isAvailable: true, transport: "wired", platform: .tvOS)
-    #expect(DeviceCapture.connectionProblem(appleTV) == "Apple TV (TV-1): Physical Apple TV is unsupported; select a tvOS simulator")
+    #expect(DeviceCapture.connectionProblem(appleTV) == "Apple TV (TV-1) is an Apple TV, which relay cannot record: recording a device "
+      + "needs a USB cable, and an Apple TV connects over the network only; take screenshots (relay screenshot) instead")
   }
 
   @Test func cameraAccessIsNeeded() throws {

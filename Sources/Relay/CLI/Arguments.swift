@@ -572,11 +572,10 @@ enum Arguments {
            it answers /health. The URL and a per-launch access token are saved to ~/.relay/runner.json
            (mode 0600) and removed on exit. Ctrl-C shuts the runner down.
            Without --udid or --device it uses the only connected device, else the only booted
-           iOS simulator. For a tvOS simulator, pass --udid or --device.
+           iOS simulator. For an Apple TV (simulator or device), pass --udid or --device.
            --simulator leaves physical devices out, and --os 27 or --os 26.5 keeps those whose OS
            version starts with it. If several devices have the same name, --device picks the only
            connected or booted one, else the simulator with the newest runtime, and prints which.
-           Physical Apple TV is unsupported.
            A shut-down simulator named with --udid/--device is booted, and shut down again on exit.
            For devices, the Team ID defaults to teamID in ~/.relay/config.json, else the team of the
            Apple Development certificates in the keychain; the one used is saved there. The runner's

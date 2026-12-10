@@ -36,7 +36,7 @@
 
 ### tvOS シミュレータ
 
-Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/focus`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機は未対応です。
+Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/focus`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機でも同じです（[Apple TV の実機](device.md#apple-tv-の実機)）。
 
 - `POST /button` の `name` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` です。押下が完了すると `{"ok":true}` を返します。Home の画面遷移には数秒かかることがあるため、遷移先は `GET /foreground` で確認します。
 - `POST /button` の `count`（1–20）で同じボタンを続けて押し、`duration`（0.05–10 秒）で 1 回ずつその秒数押し続けます（`select` の長押しでコンテキストメニューを開くなど）。送ったときは応答に `count`・`duration` が付きます（`{"ok":true,"count":3}`）。iOS では `422 unsupported_on_platform` です。知らない古いランナーは 1 回だけ押して `{"ok":true}` を返すので、CLI は `runner_bad_response`（終了コード 8）にします。

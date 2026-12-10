@@ -100,7 +100,8 @@ enum DeviceChecks {
     case nil:
       checks.append(.warning("lock", "unknown", fix: "unlock the device and keep it unlocked until the runner is ready"))
     }
-    if includeHints {
+    // An Apple TV runs the runner without it (tvOS 27.2.1).
+    if includeHints, device.platform != .tvOS {
       checks.append(.warning("UI Automation", "cannot be read from the Mac",
                              fix: "on the device, turn on Settings > Developer > Enable UI Automation"))
     }

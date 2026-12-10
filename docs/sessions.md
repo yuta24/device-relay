@@ -315,7 +315,7 @@ relay: warning: no session selected; using <パス>, while sessions <名前> are
 
 使用中の端末を `--udid` や `--device` で指定すると、使っているセッション・PID・止め方を示し、終了コード `1` で終わります。別の端末へは移りません。
 
-`--udid` も `--device` もない場合は、ほかの `relay start` が使用中の端末と tvOS シミュレータを候補から外し、次の順で選びます。tvOS シミュレータを使うには `--udid` か `--device` を指定します。
+`--udid` も `--device` もない場合は、ほかの `relay start` が使用中の端末と Apple TV（シミュレータと実機）を候補から外し、次の順で選びます。Apple TV を使うには `--udid` か `--device` を指定します。
 
 | 空いている候補 | 選び方 |
 | --- | --- |

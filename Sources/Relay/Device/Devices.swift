@@ -31,13 +31,8 @@ struct Device: Equatable {
   var transport: String?
   var platform: Platform? = .iOS
 
-  var isSupported: Bool { kind == .simulator || platform != .tvOS }
-  var unsupportedReason: String? {
-    isSupported ? nil : "\(name) (\(udid)): Physical Apple TV is unsupported; select a tvOS simulator"
-  }
-
-  /// Apple TV simulators must be selected explicitly.
-  var canSelectAutomatically: Bool { isSupported && (kind == .device || platform == .iOS) }
+  /// Apple TVs, simulators and devices, must be selected explicitly.
+  var canSelectAutomatically: Bool { platform == .iOS }
 
   var isBooted: Bool { kind == .simulator && state == "booted" }
 
@@ -66,7 +61,7 @@ struct Device: Equatable {
 
   /// One line for messages: `Test Phone (iPhone 14 Pro, iOS 26.7.1, device, connected) <UDID>`.
   var summary: String {
-    let details = [model, os, kind.rawValue, state, isSupported ? nil : "unsupported"].compactMap { $0 }.joined(separator: ", ")
+    let details = [model, os, kind.rawValue, state].compactMap { $0 }.joined(separator: ", ")
     return "\(name) (\(details)) \(udid)"
   }
 }
@@ -270,7 +265,7 @@ enum DeviceList {
     let rows = devices.map { device in
       let state = device.isAvailable || device.state == "unavailable" ? device.state : "\(device.state) (unavailable)"
       return [device.name, device.udid, device.kind.rawValue, device.platform?.rawValue ?? "-", device.os ?? "-",
-              device.isSupported ? state : "\(state) (unsupported)"]
+              state]
     }
     let widths = header.indices.map { column in ([header] + rows).map { displayWidth($0[column]) }.max() ?? 0 }
     return ([header] + rows).map { row in
@@ -298,7 +293,7 @@ enum DeviceList {
     let objects: [[String: Any]] = devices.map { device in
       var object: [String: Any] = [
         "name": device.name, "udid": device.udid, "kind": device.kind.rawValue,
-        "state": device.state, "available": device.isAvailable, "supported": device.isSupported
+        "state": device.state, "available": device.isAvailable
       ]
       object["platform"] = device.platform?.rawValue
       object["model"] = device.model
@@ -339,9 +334,6 @@ enum DeviceSelector {
     let filters = [simulator ? "--simulator" : nil, os.map { "--os \($0)" }].compactMap { $0 }
     let filterNote = filters.isEmpty ? "" : " (\(filters.joined(separator: " ")))"
     func selection(_ device: Device, _ option: String?, _ detail: String? = nil) throws -> DeviceSelection {
-      if let reason = device.unsupportedReason {
-        throw SetupError(description: reason)
-      }
       guard let option else {
         return DeviceSelection(device: device, reason: (detail ?? "") + filterNote, isAutomatic: true)
       }
@@ -358,8 +350,7 @@ enum DeviceSelector {
     if let name {
       let named = { (devices: [Device]) in devices.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
       let namedCandidates = named(candidates)
-      let supported = namedCandidates.filter(\.isSupported)
-      let matches = supported.isEmpty ? namedCandidates : supported
+      let matches = namedCandidates
       switch matches.count {
       case 0:
         // The same name outside --simulator/--os shows what to change; otherwise every candidate.

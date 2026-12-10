@@ -81,10 +81,12 @@ struct AppBundleInfo: Equatable {
 
   /// The platform of `CFBundleSupportedPlatforms` a simulator or a device runs.
   static func platform(for kind: Device.Kind, platform: Device.Platform = .iOS) -> String {
-    if kind == .simulator {
-      return platform == .tvOS ? "AppleTVSimulator" : "iPhoneSimulator"
+    switch (kind, platform) {
+    case (.simulator, .tvOS): return "AppleTVSimulator"
+    case (.simulator, .iOS): return "iPhoneSimulator"
+    case (.device, .tvOS): return "AppleTVOS"
+    case (.device, .iOS): return "iPhoneOS"
     }
-    return "iPhoneOS"
   }
 
   /// Whether the app is built for `kind`. A plist that names no platform is not checked: the tools decide.

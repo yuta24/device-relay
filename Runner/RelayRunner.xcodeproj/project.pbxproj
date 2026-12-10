@@ -559,7 +559,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost";
 				PRODUCT_NAME = RelayRunnerHost;
 				SDKROOT = appletvos;
-				SUPPORTED_PLATFORMS = appletvsimulator;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -579,7 +579,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost";
 				PRODUCT_NAME = RelayRunnerHost;
 				SDKROOT = appletvos;
-				SUPPORTED_PLATFORMS = appletvsimulator;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -597,7 +597,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost.UITests";
 				PRODUCT_NAME = RelayRunnerUITests;
 				SDKROOT = appletvos;
-				SUPPORTED_PLATFORMS = appletvsimulator;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -618,7 +618,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(RELAY_BUNDLE_ID_PREFIX).RelayRunnerHost.UITests";
 				PRODUCT_NAME = RelayRunnerUITests;
 				SDKROOT = appletvos;
-				SUPPORTED_PLATFORMS = appletvsimulator;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;

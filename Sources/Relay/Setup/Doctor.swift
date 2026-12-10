@@ -45,7 +45,7 @@ enum Doctor {
     do {
       let (devices, warnings) = try DeviceList.load(commands, udid: options.udid, simulator: options.simulator)
       let held = inUse?(devices) ?? StartLock.holdersInUse(devices, home: home)
-      let active = devices.filter { $0.isSupported && $0.isActive }
+      let active = devices.filter(\.isActive)
       let connected = active.filter { $0.kind == .device }.count
       let simulators = "\(active.count - connected) booted simulator(s), \(devices.filter { $0.kind == .simulator && $0.isAvailable }.count) installed simulator(s) (iOS or tvOS)"
       if let reason = DeviceList.devicectlSkipReason(udid: options.udid, simulator: options.simulator, simulators: devices) {
@@ -57,7 +57,7 @@ enum Doctor {
       // Candidates another relay start holds: the automatic choice below leaves them out, as relay start does.
       let automatic = options.udid == nil && options.device == nil
       let busy = devices.filter {
-        held[$0.udid.uppercased()] != nil && $0.isActive && (automatic ? $0.canSelectAutomatically : $0.isSupported)
+        held[$0.udid.uppercased()] != nil && $0.isActive && (!automatic || $0.canSelectAutomatically)
           && (!options.simulator || $0.kind == .simulator) && (options.os.map($0.matches(os:)) ?? true)
       }
       if !busy.isEmpty {

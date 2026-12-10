@@ -21,7 +21,7 @@ Mac から iOS の実機と iOS・tvOS のシミュレータを操作する CLI 
 - macOS 26 以上と Xcode 26 以上（Xcode 27 で動作確認。CI は Xcode 26 と 27）
 - Intel Mac：x86_64 のパッケージも配布していますが、ビルドしているだけで、Intel Mac では確かめていません。Xcode 26 のサポートをやめるときに一緒に外します（[docs/development.md](docs/development.md#intel-macx86_64)）
 - **iOS 17.0 以上**（CoreDevice トンネルを前提とします。デプロイメントターゲットは 17.0）
-- **tvOS シミュレータ 17.0 以上**。Xcode に tvOS ランタイムが必要です（tvOS 27.2 で動作確認）
+- **tvOS シミュレータ 17.0 以上**。Xcode に tvOS ランタイムが必要です（tvOS 27.2 で動作確認）。Apple TV の実機（tvOS 27.2.1 で動作確認）は同じネットワークでペアリングします
 - iOS 実機の場合
   - Apple Development 証明書（Xcode > Settings > Accounts でサインインして作成）。Team ID は証明書から自動で検出します
   - 端末側で「デベロッパモード」と「UI オートメーション」が有効になっていること
@@ -133,7 +133,7 @@ relay screenshot --scale 1                            # 1 px = 1 pt に縮小し
 
 ## Apple TV シミュレータ
 
-`relay devices` で Apple TV シミュレータの UDID を調べ、`relay start --background --simulator --udid <UDID>` で起動します。スクリーンショット、要素ツリー、タッチ位置を判定しない `find`、前面アプリ、画面の静止待ち、アプリの起動と終了、登録済み URL を開く操作に対応します。Mac 側で動く `relay install`・`uninstall`、`relay launch --console`、`relay record`、`relay logs`、`relay crashes` も iOS シミュレータと同じように使えます。Apple TV の実機は未対応です。
+`relay devices` で Apple TV シミュレータの UDID を調べ、`relay start --background --simulator --udid <UDID>` で起動します。スクリーンショット、要素ツリー、タッチ位置を判定しない `find`、前面アプリ、画面の静止待ち、アプリの起動と終了、登録済み URL を開く操作に対応します。Mac 側で動く `relay install`・`uninstall`、`relay launch --console`、`relay record`、`relay logs`、`relay crashes` も iOS シミュレータと同じように使えます。Apple TV の実機も `--udid` で指定して使えます。録画と `launch --console` は使えません。準備は「[Apple TV の実機](docs/device.md#apple-tv-の実機)」にあります。
 
 `relay focus <セレクタ>` は、リモコンの方向ボタンを押しては要素ツリーを読み直し、目的の要素までフォーカスを動かします。`--select` を付けると、届いた後に `select` を押します（iOS のタップに当たります）。まだ読み込まれていない一覧の先の要素には、`--direction right` などで探す方向を指定します。今のフォーカスの位置は `relay find --has-focus` でわかります。
 
