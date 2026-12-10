@@ -133,7 +133,7 @@ relay screenshot --scale 1                            # 1 px = 1 pt に縮小し
 
 ## Apple TV シミュレータ
 
-`relay devices` で Apple TV シミュレータの UDID を調べ、`relay start --background --simulator --udid <UDID>` で起動します。スクリーンショット、要素ツリー、タッチ位置を判定しない `find`、前面アプリ、画面の静止待ち、アプリの起動と終了、登録済み URL を開く操作に対応します。Apple TV の実機は未対応です。
+`relay devices` で Apple TV シミュレータの UDID を調べ、`relay start --background --simulator --udid <UDID>` で起動します。スクリーンショット、要素ツリー、タッチ位置を判定しない `find`、前面アプリ、画面の静止待ち、アプリの起動と終了、登録済み URL を開く操作に対応します。Mac 側で動く `relay install`・`uninstall`、`relay launch --console`、`relay record`、`relay logs`、`relay crashes` も iOS シミュレータと同じように使えます。Apple TV の実機は未対応です。
 
 `relay focus <セレクタ>` は、リモコンの方向ボタンを押しては要素ツリーを読み直し、目的の要素までフォーカスを動かします。`--select` を付けると、届いた後に `select` を押します（iOS のタップに当たります）。まだ読み込まれていない一覧の先の要素には、`--direction right` などで探す方向を指定します。今のフォーカスの位置は `relay find --has-focus` でわかります。
 

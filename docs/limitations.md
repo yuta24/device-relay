@@ -7,7 +7,7 @@ device-relay の症状・制約から、説明と対処のある節を引く索�
 
 ### Apple TV シミュレータ
 
-画面と要素の読み取り、アプリの起動・終了、リモコンの押下（回数と長押しを含む）、要素までのフォーカスの移動、キーボード表示後の文字入力に対応します。Apple TV の実機は未対応です。
+画面と要素の読み取り、アプリの起動・終了、リモコンの押下（回数と長押しを含む）、要素までのフォーカスの移動、キーボード表示後の文字入力に対応します。Mac 側で動くアプリの追加と削除、標準出力の採取（`launch --console`）、録画、ログ、クラッシュ記録も iOS シミュレータと同じように使えます。Apple TV の実機は未対応です。
 
 `POST /tap`、`/press`、`/swipe`、`/pinch`、`/adjust`、`/key`、`/orientation`、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` を返します。`/find` のスクロールと `/type` の特殊キーも同じです。`/find` の `hittable: true` は `422 hit_test_unavailable` です。リモコンで移動し、`/source` の `hasFocus` で移動先を確認できます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
 
