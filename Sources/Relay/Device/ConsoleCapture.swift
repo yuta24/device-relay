@@ -63,7 +63,7 @@ enum ConsoleCapture {
   static func requireSimulator(_ udid: String, commands: HostCommands = .live) throws {
     let devices = try DeviceList.load(commands, udid: udid, simulator: true).devices
     guard devices.contains(where: { $0.udid.caseInsensitiveCompare(udid) == .orderedSame }) else {
-      throw ConsoleProblem(.consoleUnsupported, "console capture requires an iOS simulator")
+      throw ConsoleProblem(.consoleUnsupported, "console capture requires a simulator (iOS or tvOS)")
     }
   }
 

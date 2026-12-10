@@ -36,7 +36,7 @@
 
 ### tvOS シミュレータ
 
-Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/focus`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機は未対応です。
+Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/screenshot`、`/source` と、`POST /find`、`/wait`、`/focus`、`/launch`、`/open`、`/terminate`、`/shutdown` を使えます。`/open` は URL を扱うアプリが必要です。Apple TV の実機でも同じです（[Apple TV の実機](device.md#apple-tv-の実機)）。
 
 - `POST /button` の `name` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` です。押下が完了すると `{"ok":true}` を返します。Home の画面遷移には数秒かかることがあるため、遷移先は `GET /foreground` で確認します。
 - `POST /button` の `count`（1–20）で同じボタンを続けて押し、`duration`（0.05–10 秒）で 1 回ずつその秒数押し続けます（`select` の長押しでコンテキストメニューを開くなど）。送ったときは応答に `count`・`duration` が付きます（`{"ok":true,"count":3}`）。iOS では `422 unsupported_on_platform` です。知らない古いランナーは 1 回だけ押して `{"ok":true}` を返すので、CLI は `runner_bad_response`（終了コード 8）にします。
@@ -222,7 +222,7 @@ tvOS で、セレクタが選ぶ要素までリモコンの方向ボタンでフ
 | `select` | `true` で、フォーカスが届いた後に `select` を 1 回押します（既定 `false`） |
 | `direction` | 要素がツリーにないとき（長い一覧はセルを順に読み込むため）に押す方向（`up` / `down` / `left` / `right`）。要素が現れるまでその方向を押し、フォーカスが動かなくなったら（一覧の終わり）`element_not_found`、現れる前に `maxPresses` に達したら `focus_unreachable`（`reason` は `maxPresses`、`element` は `null`）です。近づく途中で一覧が要素を手放したときも、その方向に探し直します。省くと、要素がなければすぐに（`timeout` の後に）失敗します |
 | `maxPresses` | 方向ボタンを押す回数の上限（1–100、既定 30）。`direction` で探す分も数えます。`select` は数えません |
-| `timeout` | 最初に要素が現れるまで待つ秒数（0–10、既定 0）。`/tap` の `timeout` と同じです |
+| `timeout` | 最初に要素が現れるまで待つ秒数（0–10、既定 0）。`/tap` の `timeout` と同じです。その前に、フォーカスのある要素が現れるまで `timeout` か 2 秒の長いほうを待ちます（起動直後のアプリは少し遅れてフォーカスを置くため） |
 | `bundleId` | 対象アプリ。省略時は前面アプリ |
 
 - **届いたとみなす位置**: フォーカスがある要素が、目的の要素そのもの、その子孫、またはその祖先（目的の文字を含むボタンやセル）のとき。セレクタに一致した要素どうしが親子のときは外側だけを数えるので、`{"label":"Bravo"}` はボタン「Bravo」とその中の文字の両方に一致しても、ボタンを選びます。

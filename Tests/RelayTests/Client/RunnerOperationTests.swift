@@ -115,7 +115,7 @@ struct RunnerOperationTests {
     // Each press may take its settling and the press itself; held presses add their duration.
     #expect(RunnerOperation.button("down", count: 3, duration: 2).waitTime == 3 * (2 + RunnerFocus.pressAllowance))
     let focus = RunnerFocus.Request(selector: RunnerElementSelector(label: "A"), select: true, maxPresses: 10, timeout: 4)
-    #expect(RunnerOperation.focus(focus).waitTime == 4 + 11 * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance))
+    #expect(RunnerOperation.focus(focus).waitTime == 4 + 4 + 11 * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance))
     #expect(RunnerOperation.focus(focus).selectorTimeout == 4)
     let typed = RunnerOperation.type(text: "ab", keys: [], bundleID: nil).waitTime
     #expect(RunnerOperation.type(text: "ab", keys: [], bundleID: nil, clear: true).waitTime == typed + RunnerTyping.clearGiveUp)

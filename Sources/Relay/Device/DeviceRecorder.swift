@@ -37,8 +37,12 @@ enum DeviceCapture {
 
   /// Why the device cannot be recorded as devicectl sees it, if it cannot: it must be connected, with USB.
   static func connectionProblem(_ device: Device) -> String? {
-    if let reason = device.unsupportedReason { return reason }
     let what = "\(device.name) (\(device.udid))"
+    // An Apple TV connects over the network only, and it is not offered as a capture device that way.
+    if device.platform == .tvOS {
+      return "\(what) is an Apple TV, which relay cannot record: recording a device needs a USB cable, and an Apple TV "
+        + "connects over the network only; take screenshots (relay screenshot) instead"
+    }
     guard device.isAvailable else {
       return "the device \(what) is not connected (\(device.state)); recording a device needs it connected with a USB cable and unlocked"
     }

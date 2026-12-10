@@ -41,14 +41,14 @@ struct DeviceListTests {
     #expect(devices.first { $0.udid == simulatorUDID }?.platform == .iOS)
     #expect(television.platform == .tvOS)
     #expect(television.os == "tvOS 27.2")
-    #expect(television.isSupported && television.isBooted)
+    #expect(!television.canSelectAutomatically && television.isBooted)
     #expect(try DeviceSelector.select(from: devices, udid: television.udid, name: nil, simulator: true, os: "27.2").device == television)
     let objects = try #require(try JSONSerialization.jsonObject(with: DeviceList.json(devices)) as? [[String: Any]])
     #expect(objects.first { $0["udid"] as? String == "TV-SIM" }?["platform"] as? String == "tvOS")
     #expect(DeviceList.table(devices).contains("PLATFORM"))
   }
 
-  @Test func physicalAppleTVIsListedButCannotBeSelectedForStart() throws {
+  @Test func physicalAppleTVIsSelectedOnlyWhenNamed() throws {
     let output = """
     {"result":{"devices":[
       {"identifier":"TV-PHYSICAL","properties":{
@@ -58,18 +58,27 @@ struct DeviceListTests {
     """
     let devices = try DeviceList.parseDevicectl(Data(output.utf8))
     #expect(devices.count == 2)
-    #expect(devices.allSatisfy { $0.platform == .tvOS && !$0.isSupported })
-    #expect(DeviceList.table(devices).contains("connected (unsupported)"))
+    #expect(devices.allSatisfy { $0.platform == .tvOS && !$0.canSelectAutomatically })
+    // A device whose platform devicectl does not say is still picked automatically, as an iPhone or iPad.
+    var unknown = devices[0]
+    unknown.platform = nil
+    #expect(unknown.canSelectAutomatically)
+    #expect(!DeviceList.table(devices).contains("unsupported"))
     let objects = try #require(try JSONSerialization.jsonObject(with: DeviceList.json(devices)) as? [[String: Any]])
-    #expect(objects.allSatisfy { $0["supported"] as? Bool == false })
+    #expect(objects.allSatisfy { $0["supported"] == nil })
+    // A connected Apple TV is not the only connected device to pick: the booted iOS simulator is chosen.
     let targets = try devices + DeviceList.parseSimctl(Data(simulatorPlatformList(ios: "Booted").utf8))
     #expect(try DeviceSelector.select(from: targets, udid: nil, name: nil).device.udid == simulatorUDID)
+    #expect(try DeviceSelector.select(from: targets, udid: "TV-PHYSICAL", name: nil).device.udid == "TV-PHYSICAL")
+    #expect(try DeviceSelector.select(from: targets, udid: nil, name: "My Apple TV").device.udid == "TV-PHYSICAL")
+    // With only the Apple TV connected, the error points at it.
     #expect {
-      try DeviceSelector.select(from: targets, udid: "TV-PHYSICAL", name: nil)
-    } throws: { "\($0)" == "My Apple TV (TV-PHYSICAL): Physical Apple TV is unsupported; select a tvOS simulator" }
-    #expect {
-      try DeviceSelector.select(from: targets, udid: nil, name: "My Apple TV")
-    } throws: { "\($0)" == devices.first?.unsupportedReason }
+      try DeviceSelector.select(from: devices, udid: nil, name: nil)
+    } throws: { error in
+      let message = String(describing: error)
+      return message.contains("pass --udid or --device to select a connected Apple TV") && message.contains("TV-PHYSICAL")
+        && !message.contains("simulator\n")
+    }
   }
 
   @Test func namesRuntimesAndDeviceTypes() {

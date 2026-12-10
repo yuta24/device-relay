@@ -6,7 +6,7 @@
 
 ### Apple TV シミュレータ
 
-`relay devices` に tvOS シミュレータが加わりました。`--udid` または `--device` を指定して使います。一覧にプラットフォームを表示し、Apple TV 実機は未対応と表示します。`relay devices` の表には `KIND` と `OS` の間に `PLATFORM` 列が加わり、JSON の各端末には `platform`（`iOS` または `tvOS`）と `supported` が加わります。表の列を位置で読むスクリプトは、列の追加に合わせて直してください。tvOS ではランナーの起動、画面と要素の読み取り、アプリの起動と終了、リモコン 8 ボタン、キーボードを開いた後の文字入力を使えます。Mac 側で動く `install`・`uninstall`、`launch --console`、`record`、`logs`、`crashes` も使えます。タッチ、スクロール探索、スライダーとピッカー、特殊キー、向き変更、ヒンジは iOS 用です。[対応エンドポイント](docs/http-api.md#tvos-シミュレータ)
+`relay devices` に tvOS シミュレータが加わりました。`--udid` または `--device` を指定して使います。一覧にプラットフォームを表示します。Apple TV の実機も、同じネットワークでペアリングして `--udid` か `--device` で指定すると使えます（録画と `launch --console` を除く。[Apple TV の実機](docs/device.md#apple-tv-の実機)）。`relay devices` の表には `KIND` と `OS` の間に `PLATFORM` 列が加わり、JSON の各端末には `platform`（`iOS` または `tvOS`）が加わります。表の列を位置で読むスクリプトは、列の追加に合わせて直してください。tvOS ではランナーの起動、画面と要素の読み取り、アプリの起動と終了、リモコン 8 ボタン、キーボードを開いた後の文字入力を使えます。Mac 側で動く `install`・`uninstall`、`launch --console`、`record`、`logs`、`crashes` もシミュレータで使えます。タッチ、スクロール探索、スライダーとピッカー、特殊キー、向き変更、ヒンジは iOS 用です。[対応エンドポイント](docs/http-api.md#tvos-シミュレータ)
 
 ### tvOS のフォーカスの移動とリモコンの連続押し・長押し
 

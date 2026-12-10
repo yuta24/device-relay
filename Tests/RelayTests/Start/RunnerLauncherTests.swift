@@ -194,6 +194,8 @@ struct RunnerLauncherTests {
 
   @Test func startupFailureHintsOnASimulatorSuggestOneRetry() {
     let setup = StartupFailure(message: "Failed to initialize for UI testing: Timed out while enabling automation mode.", isUITestingSetup: true)
+    let television = RunnerLauncher.startupFailureHints(for: setup, isSimulator: false, platform: .tvOS)
+    #expect(television.count == 1 && television[0].contains("Apple TV"))
     let hints = RunnerLauncher.startupFailureHints(for: setup, isSimulator: true)
     #expect(hints == ["this is usually transient on a simulator; run relay start again once"])
     #expect(!hints.contains { $0.contains("passcode") || $0.contains("Enable UI Automation") || $0.contains("unlock") })

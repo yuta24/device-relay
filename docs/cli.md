@@ -14,7 +14,7 @@
 
 ### Apple TV シミュレータ
 
-`relay devices` で `PLATFORM` が `tvOS`、`KIND` が `simulator` の端末を選びます。JSON では `platform` と `kind` です。実機の Apple TV は一覧に表示される場合も `supported: false` で、`relay start` はエラーを返します。
+`relay devices` で `PLATFORM` が `tvOS` の端末を選びます。JSON では `platform` と `kind` です。シミュレータも実機も自動選択の候補に入らないので、`--udid` か `--device` で指定します。実機の準備と制約は「[Apple TV の実機](device.md#apple-tv-の実機)」にあります。
 
 ```sh
 relay start --background --simulator --udid <UDID>

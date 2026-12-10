@@ -10,6 +10,9 @@ enum RunnerFocus {
   /// How long one press may take to move the focus before the direction counts as blocked.
   static let settleLimit: TimeInterval = 1
   static let settlePoll: TimeInterval = 0.1
+  /// How long to wait for any element to have the focus, at least: an app just launched places it a moment after it
+  /// is in front (on an Apple TV, after relay launch answers).
+  static let focusWait: TimeInterval = 2
   /// The same focused element (and frame) seen this many times means the presses go round in a loop.
   static let visitLimit = 3
 
@@ -102,9 +105,10 @@ enum RunnerFocus {
       return object
     }
 
-    /// The longest the runner may take to answer: the wait for the element, and each press and its settling.
+    /// The longest the runner may take to answer: the wait for the focus, then for the element, and each press and its
+    /// settling.
     var answerTime: TimeInterval {
-      timeout + Double(maxPresses + (select ? 1 : 0)) * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance)
+      max(timeout, RunnerFocus.focusWait) + timeout + Double(maxPresses + (select ? 1 : 0)) * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance)
     }
   }
 
@@ -281,6 +285,14 @@ enum RunnerFocus {
     var presses = 0
     var root = try snapshot()
 
+    // An app just brought to the front has no focus for a moment. The wait for the element starts after it.
+    let focusDeadline = now() + max(request.timeout, focusWait)
+    while focused(in: root) == nil, now() < focusDeadline {
+      pause(settlePoll)
+      root = try snapshot()
+    }
+    let deadline = now() + request.timeout
+
     /// Presses `button` and waits up to `settleLimit` for the focus to leave `before`.
     func pressAndSettle(_ button: RunnerButton, from before: Position?) throws -> Bool {
       try press(button)
@@ -295,7 +307,6 @@ enum RunnerFocus {
     }
 
     // The element to go to: wait for it, or with a direction, press that way until it is in the tree.
-    let deadline = now() + request.timeout
     func resolve() throws -> RunnerElementMatch {
       while true {
         try request.selector.checkPatternTime(in: root)

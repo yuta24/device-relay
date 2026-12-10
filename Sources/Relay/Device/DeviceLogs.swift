@@ -131,9 +131,6 @@ struct LogTarget: Equatable {
     guard case .device(let device) = Recording.target(udid: udid, devices: devices) else {
       throw LogFailure(code: .deviceUnavailable, message: "no simulator or device has the UDID \(udid) (relay devices lists them)")
     }
-    if let reason = device.unsupportedReason {
-      throw LogFailure(code: .deviceUnavailable, message: reason)
-    }
     return device
   }
 

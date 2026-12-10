@@ -406,25 +406,26 @@ struct LogTargetTests {
     #expect(throws: LogFailure.self) { try LogTarget.resolve(LogTargetOptions(session: "b"), tools: tools) }
   }
 
-  @Test func logsAndCrashesRefusePhysicalAppleTVBeforeAccessingIt() throws {
+  @Test func logsAndCrashesReachAPhysicalAppleTVAsADevice() throws {
     let output = CapturedOutput()
+    let collected = Locked<[String]>([])
+    let listed = Locked<[String]>([])
     var tools = fakeLogTools(home: try temporaryHome(), output: output, run: { _, args, _, _, _ in
-      Issue.record("unexpected log collection: \(args)")
+      collected.withLock { $0 = args }
       return LogToolExit(status: 1)
     })
     tools.commands.devicectlJSON = { args, _ in
-      #expect(args == ["list", "devices"])
-      return Data(#"{"result":{"devices":[{"identifier":"TV-1","hardwareProperties":{"platform":"tvOS"},"deviceProperties":{"name":"Apple TV"},"connectionProperties":{"tunnelState":"connected"}}]}}"#.utf8)
+      if args == ["list", "devices"] {
+        return Data(#"{"result":{"devices":[{"identifier":"TV-1","hardwareProperties":{"platform":"tvOS"},"deviceProperties":{"name":"Apple TV"},"connectionProperties":{"tunnelState":"connected","transportType":"localNetwork"}}]}}"#.utf8)
+      }
+      listed.withLock { $0 = args }
+      return Data(#"{"info":{"outcome":"success"},"result":{"deviceIdentifier":"TV-1","domain":"systemCrashLogs","files":[]}}"#.utf8)
     }
     let target = LogTargetOptions(udid: "TV-1")
-    let reason = "Apple TV (TV-1): Physical Apple TV is unsupported; select a tvOS simulator"
-    #expect(DeviceLogs.run(LogsOptions(target: target), tools: tools) == RunnerExitCode.failure.rawValue)
-    #expect(output.object["code"] as? String == "device_unavailable")
-    #expect(output.object["error"] as? String == reason)
-    #expect(CrashReports.run(CrashesOptions(target: target), tools: tools) == RunnerExitCode.failure.rawValue)
-    #expect(output.objects.count == 2)
-    #expect(output.objects.last?["code"] as? String == "device_unavailable")
-    #expect(output.objects.last?["error"] as? String == reason)
+    #expect(DeviceLogs.run(LogsOptions(target: target), tools: tools) != 0)
+    #expect(collected.withLock { $0 }.prefix(3) == ["collect", "--device-udid", "TV-1"])
+    #expect(CrashReports.run(CrashesOptions(target: target), tools: tools) == 0)
+    #expect(listed.withLock { $0 } == ["device", "info", "files", "--device", "TV-1", "--domain-type", "systemCrashLogs"])
   }
 
   @Test func findsTheSimulatorOrTheDevice() throws {

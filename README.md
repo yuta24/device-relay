@@ -21,7 +21,7 @@ See [docs/design.md](docs/design.md) for how it works. Detailed documentation in
 - macOS 26 or later with Xcode 26 or later (tested with Xcode 27; CI runs Xcode 26 and 27)
 - Intel Macs: an x86_64 package is released, but it is only built, not tested on an Intel Mac. It will be dropped together with Xcode 26 support ([docs/development.md](docs/development.md#intel-macx86_64))
 - **iOS 17.0 or later** (relay relies on the CoreDevice tunnel; the deployment target is 17.0)
-- **tvOS Simulator 17.0 or later** with the tvOS runtime installed in Xcode (verified on tvOS 27.2)
+- **tvOS Simulator 17.0 or later** with the tvOS runtime installed in Xcode (verified on tvOS 27.2). A physical Apple TV (verified on tvOS 27.2.1) is paired over the same network
 - For a physical iOS device:
   - An Apple Development certificate (sign in under Xcode > Settings > Accounts to create one). The Team ID is detected from the certificate.
   - Developer Mode and UI Automation turned on on the device
@@ -133,7 +133,7 @@ relay screenshot --scale 1                            # save a screenshot shrunk
 
 ## Apple TV Simulator
 
-Pick an Apple TV simulator UDID from `relay devices` and run `relay start --background --simulator --udid <UDID>`. The runner supports screenshots, element trees, `find` without touch hit testing, foreground and stability checks, app launch and termination, and opening registered URLs. The Mac-side commands `relay install` / `uninstall`, `relay launch --console`, `relay record`, `relay logs`, and `relay crashes` work as they do on iOS simulators. Physical Apple TV is unsupported.
+Pick an Apple TV simulator UDID from `relay devices` and run `relay start --background --simulator --udid <UDID>`. The runner supports screenshots, element trees, `find` without touch hit testing, foreground and stability checks, app launch and termination, and opening registered URLs. The Mac-side commands `relay install` / `uninstall`, `relay launch --console`, `relay record`, `relay logs`, and `relay crashes` work as they do on iOS simulators. A physical Apple TV works too when named with `--udid`, except `record` and `launch --console`; see [Apple TV devices](docs/device.md#apple-tv-の実機) for pairing and signing.
 
 `relay focus <selector>` moves the focus to an element with the remote's arrow buttons, reading the element tree after each press, and `--select` then presses select (what a tap is on iOS). For an element further along a list that has not loaded yet, add `--direction right` (or another direction). `relay find --has-focus` shows where the focus is.
 

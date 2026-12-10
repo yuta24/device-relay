@@ -146,7 +146,7 @@ DerivedData は Runner プロジェクトごとに分けるので、別のソー
 | `relay runner install` したもの | `~/.relay/build/installed` です。 |
 | それ以外 | `~/.relay/build/<ディレクトリ名>-<パスのハッシュ>` です。 |
 
-同じプロジェクトの中で iOS シミュレータ用は `DerivedData-sim`、iOS 実機用は `DerivedData-device`、tvOS シミュレータ用は `DerivedData-tvos-sim` に分けます。
+同じプロジェクトの中で iOS シミュレータ用は `DerivedData-sim`、iOS 実機用は `DerivedData-device`、tvOS シミュレータ用は `DerivedData-tvos-sim`、Apple TV の実機用は `DerivedData-tvos-device` に分けます。
 
 Xcode ごとには分けません。`DEVELOPER_DIR` で Xcode を切り替えてビルドすると、SDK のバージョン入りの `.xctestrun` が並びます。
 名前の例は `RelayRunner_iphonesimulator27.2-….xctestrun` です。
@@ -236,7 +236,7 @@ runner.json には期待する版を `runner` に保存します。
 ## 端末の選択（relay devices）
 
 `relay devices` は、実機と iOS・tvOS シミュレータの名前、UDID、種類、プラットフォーム、OS、状態を一覧表示します。
-Apple TV 実機は `unsupported`（JSON は `supported: false`）と表示され、自動選択の候補から外れます。明示的に選んだ場合も起動できません。
+Apple TV は、シミュレータも実機も自動選択の候補から外れます。`--udid` か `--device` で指定します（[Apple TV の実機](device.md#apple-tv-の実機)）。
 実機は `xcrun devicectl list devices`、シミュレータは `xcrun simctl list devices` で取得します。
 
 `--json` で JSON の配列を出します。
@@ -265,7 +265,7 @@ Apple TV 4K    22222222-2222-2222-2222-222222222222  simulator  tvOS      tvOS 2
 | 3 | どちらも指定しない | 接続中の実機が 1 台だけなら、それを使います。 |
 | 3 | どちらも指定せず、対象の実機がない | 起動中の iOS シミュレータが 1 台だけなら、それを使います。 |
 
-自動選択で候補が複数、または 0 台なら、候補一覧つきでエラーにします。tvOS シミュレータは `--udid` か `--device` で指定します。起動中のシミュレータが tvOS のみの場合は、名前と UDID を示して指定を求めます。
+自動選択で候補が複数、または 0 台なら、候補一覧つきでエラーにします。Apple TV（シミュレータと実機）は `--udid` か `--device` で指定します。起動中のシミュレータが tvOS のみの場合は、名前と UDID を示して指定を求めます。
 
 `--device <名前>` で同じ名前が複数ある場合は、ランタイム違いのシミュレータなどを次の順に選びます。
 
@@ -381,7 +381,7 @@ relay や取り出し元とバージョン・コミットが違う場合、ま�
 ### 端末の選択と使用状況
 
 `relay doctor` は、端末一覧と、同じオプションの `relay start` が使う端末を確認します。
-`--udid` / `--device` がなければ自動選択の結果です。tvOS シミュレータは明示的に指定したときに確認します。
+`--udid` / `--device` がなければ自動選択の結果です。Apple TV（シミュレータと実機）は明示的に指定したときに確認します。
 
 自動選択で実機になる場合は、シミュレータで試すなら `--simulator` か `--device <シミュレータ名>` を付けるよう、! で知らせます。
 

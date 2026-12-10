@@ -4,19 +4,27 @@ enum RunnerBuildTarget: String, CaseIterable, Sendable {
   case iOSDevice = "iphoneos"
   case iOSSimulator = "iphonesimulator"
   case tvOSSimulator = "appletvsimulator"
+  case tvOSDevice = "appletvos"
 
   init(platform: Device.Platform, simulator: Bool) {
-    self = simulator ? (platform == .tvOS ? .tvOSSimulator : .iOSSimulator) : .iOSDevice
+    switch (platform, simulator) {
+    case (.tvOS, true): self = .tvOSSimulator
+    case (.tvOS, false): self = .tvOSDevice
+    case (.iOS, true): self = .iOSSimulator
+    case (.iOS, false): self = .iOSDevice
+    }
   }
 
   var sdk: String { rawValue }
-  var scheme: String { self == .tvOSSimulator ? "RelayRunnerTV" : "RelayRunner" }
+  var platform: Device.Platform { self == .tvOSSimulator || self == .tvOSDevice ? .tvOS : .iOS }
+  var scheme: String { platform == .tvOS ? "RelayRunnerTV" : "RelayRunner" }
 
   var derivedDataName: String {
     switch self {
     case .iOSDevice: return "DerivedData-device"
     case .iOSSimulator: return "DerivedData-sim"
     case .tvOSSimulator: return "DerivedData-tvos-sim"
+    case .tvOSDevice: return "DerivedData-tvos-device"
     }
   }
 
@@ -25,6 +33,7 @@ enum RunnerBuildTarget: String, CaseIterable, Sendable {
     case .iOSDevice: return "generic/platform=iOS"
     case .iOSSimulator: return "generic/platform=iOS Simulator"
     case .tvOSSimulator: return "generic/platform=tvOS Simulator"
+    case .tvOSDevice: return "generic/platform=tvOS"
     }
   }
 }

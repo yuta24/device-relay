@@ -65,16 +65,22 @@ enum DeviceChecks {
       return checks
     }
 
-    checks.append(device.isAvailable
-      ? .ok("connection", device.state)
-      : .problem("connection", device.state, fix: "connect the device with USB (or to the same network), unlock it, and check xcrun devicectl list devices"))
+    // An Apple TV connects over the network only and pairs with a code from Xcode.
+    let television = device.platform == .tvOS
+    let connect = television
+      ? "put the Apple TV on the same network as the Mac, wake it, and check xcrun devicectl list devices"
+      : "connect the device with USB (or to the same network), unlock it, and check xcrun devicectl list devices"
+    let pair = television
+      ? "on the Apple TV, open Settings > Remotes and Devices > Remote App and Devices, then pair it in Xcode > Window > Devices and Simulators"
+      : "connect the device with USB, unlock it, and tap Trust on the device"
+    checks.append(device.isAvailable ? .ok("connection", device.state) : .problem("connection", device.state, fix: connect))
     switch device.pairingState {
     case "paired":
       checks.append(.ok("pairing", "paired"))
     case let state?:
-      checks.append(.problem("pairing", state, fix: "connect the device with USB, unlock it, and tap Trust on the device"))
+      checks.append(.problem("pairing", state, fix: pair))
     case nil:
-      checks.append(.warning("pairing", "unknown", fix: "connect the device with USB, unlock it, and tap Trust on the device"))
+      checks.append(.warning("pairing", "unknown", fix: pair))
     }
     switch device.developerModeEnabled {
     case true?:
@@ -100,7 +106,8 @@ enum DeviceChecks {
     case nil:
       checks.append(.warning("lock", "unknown", fix: "unlock the device and keep it unlocked until the runner is ready"))
     }
-    if includeHints {
+    // An Apple TV runs the runner without it (tvOS 27.2.1).
+    if includeHints, device.platform != .tvOS {
       checks.append(.warning("UI Automation", "cannot be read from the Mac",
                              fix: "on the device, turn on Settings > Developer > Enable UI Automation"))
     }
