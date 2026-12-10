@@ -29,6 +29,18 @@ relay foreground
 relay stop
 ```
 
+Mac 側で動くコマンドも、iOS シミュレータと同じように使えます。`relay install` には `-sdk appletvsimulator` でビルドしたアプリを渡します。
+
+```sh
+relay install build/MyTVApp.app                           # AppleTVSimulator 向けのアプリ
+relay launch com.example.tvapp --console console.txt      # 標準出力と標準エラーを採取
+relay open mytvapp://title/42
+relay record start -o tv.mp4                              # Apple TV 4K は 3840x2160 で録る
+relay logs --bundle-id com.example.tvapp --since 5m
+relay crashes --bundle-id com.example.tvapp
+relay uninstall com.example.tvapp
+```
+
 `relay focus <セレクタ>` は、方向ボタンを押しては要素ツリーを読み直し、目的の要素にフォーカスが届くまで動かします。`--select` で届いた後に `select` を押します（iOS のタップに当たります）。要素がまだツリーにない長い一覧では、`--direction right` などで、要素が現れるまでその方向を押します（一覧の終わりまで来たら `element_not_found`）。押す回数は `--max-presses`（既定 30）までです。届かなければ終了コード 6 で `focus_unreachable` になり、応答の `focused` に今の位置が入ります。仕組みと制約は「[フォーカスの移動（/focus）](http-api.md#フォーカスの移動focus)」にあります。
 
 `button` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送ります。`--count <n>`（1–20）で続けて押し、`--duration <秒>`（0.05–10）で押し続けます。Home の応答後に画面遷移を確認するには `relay foreground` を使います。入力欄で `select` を押してキーボードを開くと `relay type` と `relay type --clear` を使えます。
@@ -779,7 +791,7 @@ PID・起動時刻が合うのに引数が違う場合や新しい記録が壊�
 どちらもランナーは使わず、ホスト側で録ります。音声は録りません。Wi-Fi だけで接続している端末は録れません。
 ランナーの実行中、XCTest 自体は画面を録画しません（「[テストのログと結果の保存先](setup.md#テストのログと結果の保存先)」）。録画が要るときは、その間だけ `relay record` を使います。
 
-シミュレータでは `xcrun simctl io <UDID> recordVideo --codec h264 --force <file>` で録ります。
+シミュレータでは `xcrun simctl io <UDID> recordVideo --codec h264 --force <file>` で録ります。動画の大きさは画面の画素数で、Apple TV 4K のシミュレータは 3840×2160、「at 1080p」は 1920×1080 です。
 実機の初回準備は「[録画の準備](device.md#録画の準備)」、内部処理は「[録画の実装の背景](development.md#録画の実装の背景)」を参照してください。
 
 ```sh
@@ -1176,6 +1188,7 @@ OS が出さない項目は null です。`level` は OS の `messageType` を�
 | `sourcePath` | Mac の上の記録のパス |
 
 `--bundle-id` はシミュレータでだけ使え、記録の中のバンドル ID と完全一致で比べます。
+記録はクラッシュの直後ではなく、少し後に書かれます（tvOS 27.2 のシミュレータで 10–20 秒後）。直後の一覧が空なら、少し待ってから送り直してください。
 読めない `.ips` は一覧に入れず、`unreadable` に数を入れます。Jetsam・ハングなど、ほかの種類の記録は確かめていません。
 
 実機の記録は、`xcrun devicectl device info files --domain-type systemCrashLogs` の一覧です。relay は記録を開きません。

@@ -5,7 +5,7 @@
 
 ## Apple TV シミュレータ
 
-`relay devices` で表示するプラットフォームは `tvOS` です。`relay start --simulator --udid <UDID>` でシミュレータを選びます。Apple TV の実機は未対応です。一覧では `unsupported` と表示し、明示的に選ぶと `start`、`doctor`、`logs`、`crashes`、`install`、`uninstall` は未対応と伝えます。ランナーの端末を使う `record start` も、対象が Apple TV 実機なら録画を拒みます。
+`relay devices` で表示するプラットフォームは `tvOS` です。`relay start --simulator --udid <UDID>` でシミュレータを選びます。Apple TV の実機は未対応です。一覧では `unsupported` と表示し、明示的に選ぶと `start`、`doctor`、`logs`、`crashes`、`install`、`uninstall` は未対応と伝えます。ランナーの端末を使う `record start` も、対象が Apple TV 実機なら録画を拒みます。シミュレータでは、これらのコマンドと `launch --console` を iOS シミュレータと同じように使えます（Xcode 27.2 と tvOS 27.2 の Apple TV 4K、at 1080p で確認）。
 
 `relay button up|down|left|right|select|menu|playPause|home` は XCTest の公開 API `XCUIRemote.shared.press` で 1 回ずつ押します。Home は押下の終了後に応答し、ホーム画面は前面のアプリが HeadBoard または PineBoard になることで確認できます。[対応コマンドと制約](http-api.md#tvos-シミュレータ)
 

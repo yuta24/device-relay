@@ -133,7 +133,7 @@ relay screenshot --scale 1                            # save a screenshot shrunk
 
 ## Apple TV Simulator
 
-Pick an Apple TV simulator UDID from `relay devices` and run `relay start --background --simulator --udid <UDID>`. The runner supports screenshots, element trees, `find` without touch hit testing, foreground and stability checks, app launch and termination, and opening registered URLs. Physical Apple TV is unsupported.
+Pick an Apple TV simulator UDID from `relay devices` and run `relay start --background --simulator --udid <UDID>`. The runner supports screenshots, element trees, `find` without touch hit testing, foreground and stability checks, app launch and termination, and opening registered URLs. The Mac-side commands `relay install` / `uninstall`, `relay launch --console`, `relay record`, `relay logs`, and `relay crashes` work as they do on iOS simulators. Physical Apple TV is unsupported.
 
 `relay focus <selector>` moves the focus to an element with the remote's arrow buttons, reading the element tree after each press, and `--select` then presses select (what a tap is on iOS). For an element further along a list that has not loaded yet, add `--direction right` (or another direction). `relay find --has-focus` shows where the focus is.
 
