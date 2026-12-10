@@ -105,9 +105,10 @@ enum RunnerFocus {
       return object
     }
 
-    /// The longest the runner may take to answer: the wait for the focus or the element, and each press and its settling.
+    /// The longest the runner may take to answer: the wait for the focus, then for the element, and each press and its
+    /// settling.
     var answerTime: TimeInterval {
-      max(timeout, RunnerFocus.focusWait) + Double(maxPresses + (select ? 1 : 0)) * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance)
+      max(timeout, RunnerFocus.focusWait) + timeout + Double(maxPresses + (select ? 1 : 0)) * (RunnerFocus.settleLimit + RunnerFocus.pressAllowance)
     }
   }
 
@@ -283,14 +284,14 @@ enum RunnerFocus {
   ) throws -> Outcome {
     var presses = 0
     var root = try snapshot()
-    let deadline = now() + request.timeout
 
-    // An app just brought to the front has no focus for a moment.
+    // An app just brought to the front has no focus for a moment. The wait for the element starts after it.
     let focusDeadline = now() + max(request.timeout, focusWait)
     while focused(in: root) == nil, now() < focusDeadline {
       pause(settlePoll)
       root = try snapshot()
     }
+    let deadline = now() + request.timeout
 
     /// Presses `button` and waits up to `settleLimit` for the focus to leave `before`.
     func pressAndSettle(_ button: RunnerButton, from before: Position?) throws -> Bool {

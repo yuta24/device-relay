@@ -16,7 +16,8 @@ enum RunnerBuildTarget: String, CaseIterable, Sendable {
   }
 
   var sdk: String { rawValue }
-  var scheme: String { self == .tvOSSimulator || self == .tvOSDevice ? "RelayRunnerTV" : "RelayRunner" }
+  var platform: Device.Platform { self == .tvOSSimulator || self == .tvOSDevice ? .tvOS : .iOS }
+  var scheme: String { platform == .tvOS ? "RelayRunnerTV" : "RelayRunner" }
 
   var derivedDataName: String {
     switch self {

@@ -59,6 +59,10 @@ struct DeviceListTests {
     let devices = try DeviceList.parseDevicectl(Data(output.utf8))
     #expect(devices.count == 2)
     #expect(devices.allSatisfy { $0.platform == .tvOS && !$0.canSelectAutomatically })
+    // A device whose platform devicectl does not say is still picked automatically, as an iPhone or iPad.
+    var unknown = devices[0]
+    unknown.platform = nil
+    #expect(unknown.canSelectAutomatically)
     #expect(!DeviceList.table(devices).contains("unsupported"))
     let objects = try #require(try JSONSerialization.jsonObject(with: DeviceList.json(devices)) as? [[String: Any]])
     #expect(objects.allSatisfy { $0["supported"] == nil })
@@ -245,7 +249,7 @@ struct DeviceSelectorTests {
         try DeviceSelector.select(from: devices, udid: nil, name: nil, simulator: simulator, os: "27.2", session: session)
       } throws: { error in
         let message = String(describing: error)
-        return message.contains("pass --udid or --device to select a booted tvOS simulator")
+        return message.contains("pass --udid or --device to select a connected Apple TV or a booted tvOS simulator")
           && message.contains("Apple TV 4K") && message.contains("TV-SIM")
       }
     }

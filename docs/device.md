@@ -32,7 +32,7 @@ xcrun xcodebuild build-for-testing -project Runner/RelayRunner.xcodeproj -scheme
 使えるもの:
 
 - ランナーの操作は Apple TV シミュレータと同じです（画面、要素ツリー、`focus`、`button`（`--count`・`--duration`）、キーボードを開いた後の `type`・`type --clear`、`launch`、`terminate`、`open`、`wait`）。実測では、スクリーンショットが約 190 ms、要素ツリーが約 300 ms、リモコンの 1 回の押下が約 320 ms でした。
-- `install`・`uninstall`（`-sdk appletvos` でビルドして署名したアプリ）と `crashes` は `devicectl` を使います。`logs` は iOS の実機と同じく管理者の権限が要ります（[ログとクラッシュ記録](cli.md#ログとクラッシュ記録relay-logs--relay-crashes)）。
+- `install`・`uninstall`（`-sdk appletvos` でビルドして署名したアプリ）と `crashes` は `devicectl` を使います。`logs` は iOS の実機と同じく管理者の権限が要るため、`logs_permission_denied` と `sudo log collect` の案内を返します。Apple TV から `sudo log collect` で取れるかは確かめていません（[ログとクラッシュ記録](cli.md#ログとクラッシュ記録relay-logs--relay-crashes)）。
 
 使えないもの:
 

@@ -259,7 +259,7 @@ final class RunnerLauncher: Sendable {
 
     if currentRunnerURL() == nil, let failure = currentStartupFailure() {
       info("runner failed to start: \(failure.message)")
-      for hint in Self.startupFailureHints(for: failure, isSimulator: isSimulator) {
+      for hint in Self.startupFailureHints(for: failure, isSimulator: isSimulator, platform: buildTarget.platform) {
         info("hint: \(hint)")
       }
       info("see \(runnerLogURL.path)")
@@ -565,10 +565,14 @@ final class RunnerLauncher: Sendable {
   /// What to suggest after a startup failure. A device that cannot start UI testing most often waited for
   /// its passcode while enabling automation mode, so that comes first. On a simulator the same failure is
   /// usually transient. A test failure (`** TEST FAILED **`, ...) has no general fix: the log says why.
-  static func startupFailureHints(for failure: StartupFailure, isSimulator: Bool) -> [String] {
+  static func startupFailureHints(for failure: StartupFailure, isSimulator: Bool, platform: Device.Platform = .iOS) -> [String] {
     guard failure.isUITestingSetup else { return [] }
     if isSimulator {
       return ["this is usually transient on a simulator; run relay start again once"]
+    }
+    // An Apple TV has no passcode prompt or UI Automation setting to point at.
+    if platform == .tvOS {
+      return ["keep the Apple TV awake and on the same network as the Mac until the runner is ready, then run relay start again"]
     }
     return [
       "if the device asked for its passcode while enabling automation mode, enter it and run relay start again",

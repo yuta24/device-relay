@@ -31,8 +31,9 @@ struct Device: Equatable {
   var transport: String?
   var platform: Platform? = .iOS
 
-  /// Apple TVs, simulators and devices, must be selected explicitly.
-  var canSelectAutomatically: Bool { platform == .iOS }
+  /// Apple TVs, simulators and devices, must be selected explicitly. A device whose platform devicectl does not say
+  /// is taken for an iPhone or iPad, as before Apple TVs were listed.
+  var canSelectAutomatically: Bool { kind == .device ? platform != .tvOS : platform == .iOS }
 
   var isBooted: Bool { kind == .simulator && state == "booted" }
 
@@ -349,8 +350,7 @@ enum DeviceSelector {
     }
     if let name {
       let named = { (devices: [Device]) in devices.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
-      let namedCandidates = named(candidates)
-      let matches = namedCandidates
+      let matches = named(candidates)
       switch matches.count {
       case 0:
         // The same name outside --simulator/--os shows what to change; otherwise every candidate.
@@ -409,10 +409,10 @@ enum DeviceSelector {
     if booted.count > 1 {
       throw SetupError(description: "\(booted.count) simulators are booted\(filterNote); pass --udid or --device" + candidateList(booted))
     }
-    let appleTVs = candidates.filter { $0.isBooted && $0.platform == .tvOS }
+    let appleTVs = candidates.filter { $0.isActive && !$0.canSelectAutomatically }
     if !appleTVs.isEmpty {
-      throw SetupError(description: "no iOS simulator available for automatic selection\(filterNote); "
-        + "pass --udid or --device to select a booted tvOS simulator" + candidateList(appleTVs) + takenList)
+      throw SetupError(description: "no iOS device or simulator available for automatic selection\(filterNote); "
+        + "pass --udid or --device to select a connected Apple TV or a booted tvOS simulator" + candidateList(appleTVs) + takenList)
     }
 
     // Newest runtime first, so the list starts with the simulators worth booting. Include tvOS for explicit selection.

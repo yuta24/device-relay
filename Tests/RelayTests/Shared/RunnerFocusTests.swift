@@ -217,6 +217,20 @@ struct RunnerFocusTests {
     })
     #expect(try late.outcome.get().focused.node.label == "Delta")
 
+    // The wait for the element starts once the focus is there: a focus at 1.4 s and the element at 1.8 s, timeout 1.5.
+    let clock = Locked<TimeInterval>(0)
+    let slow = try RunnerFocus.navigate(
+      RunnerFocus.Request(selector: RunnerElementSelector(label: "Delta"), timeout: 1.5), screen: Self.screen,
+      now: { clock.withLock { $0 } }, pause: { step in clock.withLock { $0 += step } },
+      snapshot: {
+        let time = clock.withLock { $0 }
+        let tree = Self.grid(focused: time < 1.4 ? nil : "Delta")
+        return time < 1.8 ? Self.node("application", frame: Self.screen, children: [Self.node("window", frame: Self.screen)]) : tree
+      },
+      press: { _ in }
+    )
+    #expect(slow.element.node.label == "Delta")
+
     let short = run(RunnerFocus.Request(selector: RunnerElementSelector(label: "Delta"), maxPresses: 1), start: "Alpha")
     guard case .failure(let limit as RunnerFocus.Unreachable) = short.outcome else { Issue.record("expected maxPresses"); return }
     #expect(limit.reason == .maxPresses)

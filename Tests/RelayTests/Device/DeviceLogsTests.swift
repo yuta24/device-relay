@@ -422,7 +422,7 @@ struct LogTargetTests {
       return Data(#"{"info":{"outcome":"success"},"result":{"deviceIdentifier":"TV-1","domain":"systemCrashLogs","files":[]}}"#.utf8)
     }
     let target = LogTargetOptions(udid: "TV-1")
-    _ = DeviceLogs.run(LogsOptions(target: target), tools: tools)
+    #expect(DeviceLogs.run(LogsOptions(target: target), tools: tools) != 0)
     #expect(collected.withLock { $0 }.prefix(3) == ["collect", "--device-udid", "TV-1"])
     #expect(CrashReports.run(CrashesOptions(target: target), tools: tools) == 0)
     #expect(listed.withLock { $0 } == ["device", "info", "files", "--device", "TV-1", "--domain-type", "systemCrashLogs"])
