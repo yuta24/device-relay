@@ -1,5 +1,15 @@
 # Commands and options
 
+The same commands serve iOS and tvOS: `relay health` tells which (`device.platform`, `iOS` or `tvOS`). Sent to the other platform, a command or option for one only is exit 6 (`unsupported_on_platform`).
+
+| Platform | Only there |
+| --- | --- |
+| iOS | `tap`, `press`, `pinch`, `swipe`, `adjust`, `key`, `orientation`, `hinge` (Duo simulator), `find --hittable`, scroll search (`--scroll`), `type --key`; `button` `volumeUp`, `volumeDown` (devices) |
+| tvOS | `focus`; `button` `up`/`down`/`left`/`right`/`select`/`menu`/`playPause` and `--count` / `--duration` |
+| Simulators only | `launch --console`. `record` also takes an iPhone/iPad over USB, but not an Apple TV device |
+
+Everything else works on both, `button home` and `find --has-focus` included (on iOS, the focus of an iPad's keyboard navigation; it matches little on an iPhone). On tvOS, `type` works once `button select` has opened the keyboard.
+
 | Command | Usage |
 | --- | --- |
 | `screenshot` | `relay screenshot [-o <file>\|-] [--format png\|jpeg] [--quality 0.05-1.0] [--max-size <px>] [--scale <px/pt>]`. Prints the saved file's absolute path (default `$TMPDIR/relay/screenshot-<time>.png`). A `.jpg` / `.jpeg` extension or `--quality` selects JPEG (default quality 0.7). `--max-size` is the pixel count of the longer edge and `--scale` the upper limit of pixels per point; the device shrinks the image (with both, the smaller wins; it never enlarges). When shrunk, stderr gets the image size, the screen size, and px/pt ([Coordinates and orientation](coordinates.md)). `--scale 1` gives about 400×870 px on an iPhone; on large screens such as an iPad, also add `--max-size 1024` |

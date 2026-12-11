@@ -49,13 +49,21 @@ enum RunnerLaunch {
     "\(bundleID) is not running after it was given \(url): it crashed or quit as it handled the URL"
   }
 
-  /// The app `/open` watches: the one the request names; otherwise the one that came to the front; otherwise
-  /// `before`, the app in front when the URL was sent, which opens a URL of its own without leaving the front
-  /// (nothing arrived) and, when it dies doing so, leaves the home screen in front. The home screen itself is
-  /// never watched. An app that dies before it comes to the front is not found: `before` is then another app.
-  static func openedApp(bundleID: String?, before: String, arrived: String?, homeScreen: String) -> String? {
-    if let bundleID { return bundleID }
-    if let arrived, arrived != homeScreen { return arrived }
-    return before != homeScreen ? before : nil
+  /// The home screens, which are never watched: SpringBoard on iOS; on tvOS PineBoard, or HeadBoard, which the
+  /// tvOS simulator brought to the front when an app died.
+  static let homeScreens: Set<String> = ["com.apple.springboard", "com.apple.PineBoard", "com.apple.HeadBoard"]
+
+  /// The apps `/open` watches: the one the request names; otherwise the one that came to the front and `before`, the
+  /// app in front when the URL was sent. `before` opens a URL of its own without leaving the front, and when it dies
+  /// doing so another app comes to the front: the home screen, or on an Apple TV the TV app (its Home button may
+  /// open that). An app that dies before it comes to the front is not found: `before` is then another app, still
+  /// running.
+  static func openedApps(bundleID: String?, before: String, arrived: String?) -> [String] {
+    if let bundleID { return [bundleID] }
+    var apps: [String] = []
+    for app in [arrived, before].compactMap(\.self) where !homeScreens.contains(app) && !apps.contains(app) {
+      apps.append(app)
+    }
+    return apps
   }
 }

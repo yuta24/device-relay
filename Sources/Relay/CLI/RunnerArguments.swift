@@ -216,10 +216,12 @@ extension Arguments {
     "health": (
       "relay health",
       """
-      What to know before operating the device: its model and OS (device), the screen size in points
-      (screen; a tap must be inside it), the orientation, the touch and typing paths (touchSynthesis,
-      typeSynthesis: private or xcui), and the foreground app. It is a command like the others: while
-      another runs it fails with exit 5 (busy); relay ping answers even then.
+      What to know before operating the device: its platform (device.platform: iOS or tvOS, which
+      tells the commands it takes; relay --help lists those for one platform only), model, and OS
+      (device), the screen size in points (screen; a tap must be inside it), the orientation, the
+      touch and typing paths (touchSynthesis, typeSynthesis: private or xcui), and the foreground app.
+      It is a command like the others: while another runs it fails with exit 5 (busy); relay ping
+      answers even then.
       displays lists the device's displays ({"id","width","height" in portrait points,"scale","main"}):
       one on most devices, two on iPhone Duo. display is the id of the one the foreground app is on, and
       screen is that display's size; display is null when that cannot be told, and touches and
@@ -367,7 +369,7 @@ extension Arguments {
     "key": ("relay key return|delete|space [--bundle-id <id>]", "Sends one special key to the element with keyboard focus on iOS."),
     "button": ("relay button <NAME> [--count <n>] [--duration <s>]", """
     iOS: home, volumeUp, volumeDown (volume buttons on physical devices only).
-    tvOS Simulator: up, down, left, right, select, menu, playPause, home.
+    tvOS (simulator and Apple TV): up, down, left, right, select, menu, playPause, home.
     The response means the press completed. Home can take a few seconds to switch apps.
     tvOS only: --count presses the button 1-\(RunnerRequestValues.maxButtonCount) times in a row (down --count 5
     moves the focus five rows), and --duration holds each press for \(RunnerRequestValues.buttonDurationRange.lowerBound)-\(Int(RunnerRequestValues.buttonDurationRange.upperBound)) seconds (select
@@ -444,7 +446,7 @@ extension Arguments {
       scheme (an https:// link to the app itself, say). Waits up to \(Int(RunnerOpen.foregroundWait)) seconds for the app to
       come to the front, then prints the foreground app ({"ok":true,"foreground":{"bundleId":...}}).
       When the app already in front opens the URL, the whole wait passes unless --bundle-id names it.
-      The app that opened it (--bundle-id, else the one that came to the front, else the one in front
+      The app that opened it (--bundle-id, else the one that came to the front and the one in front
       when it was sent) is then watched for 1 s: one that crashed or quit handling the URL fails with
       app_exited (exit 6). Without --bundle-id, an app that dies before it comes to the front is not
       seen, and the answer is ok.

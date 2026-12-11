@@ -147,6 +147,26 @@ relay crashes                                  # 直近 24 時間のクラッシ
 `logs` と `crashes` は「[ログとクラッシュ記録（relay logs / relay crashes）](#ログとクラッシュ記録relay-logs--relay-crashes)」で説明します。
 `install` と `uninstall` は「[アプリを入れる・消す（relay install / relay uninstall）](#アプリを入れる消すrelay-install--relay-uninstall)」で説明します。
 
+### プラットフォームで使えるコマンド
+
+サブコマンドはプラットフォームで分けていません。同じ名前のコマンドを、iOS でも tvOS でも使います。
+どちらのプラットフォームかは、`relay start` で選んだ端末で決まります。`relay health` の `device.platform`（`iOS` か `tvOS`）で確かめられます。
+片方でしか使えないコマンドやオプションを、もう片方で送ると、終了コード 6（`unsupported_on_platform`。tvOS の `find --hittable` は `hit_test_unavailable`）ですぐ返ります。
+
+| コマンド・オプション | iOS | tvOS |
+| --- | --- | --- |
+| `ping`・`health`・`foreground`・`screenshot`・`source`・`find`・`wait`・`launch`・`open`・`terminate`・`run` | ○ | ○ |
+| `status`・`stop`・`install`・`uninstall`・`logs`・`crashes` | ○ | ○ |
+| `type` | ○ | ○（キーボードを開いた後。`--key` と、多くの場合 `--clear` は使えない） |
+| `button` | `home`・`volumeUp`・`volumeDown`（音量は実機のみ） | `up`・`down`・`left`・`right`・`select`・`menu`・`playPause`・`home`、`--count`・`--duration` |
+| `focus` | – | ○ |
+| `find --has-focus` | ○（iPad のキーボード操作などのフォーカス。iPhone ではふつう一致しない） | ○ |
+| `tap`・`press`・`pinch`・`swipe`・`adjust`・`key`・`orientation` | ○ | – |
+| `hinge` | Duo のシミュレータのみ | – |
+| `find --hittable`、スクロールして探す（`--scroll`） | ○ | – |
+| `launch --console` | シミュレータのみ | シミュレータのみ |
+| `record` | シミュレータと、USB でつないだ実機 | シミュレータのみ（Apple TV の実機は USB でつながらない） |
+
 ### 観察と要素の検索
 
 `relay find` は、セレクタに一致する要素を探します。一致がなくても終了コード 0（`"count":0`）です。
@@ -352,7 +372,7 @@ URL は書いたとおりに送り、relay は書き換えません。
 | URL を開いたアプリが、起動中や URL の処理中に落ちた | 終了コード `6`、`app_exited` |
 
 ランナーは、アプリが前面に来た後、URL を開いたアプリが動いているかを 1 秒間見ます。アプリは前面に来てから URL を処理するためです。成功した `relay open` は、その分 1 秒遅くなります（下の表はこの確認を入れる前の時間です）。
-見るアプリは、`--bundle-id` のアプリ、なければ前面に来たアプリです。前面が変わらないとき、またはホーム画面になったときは、送ったときに前面にいたアプリを見ます（前面のアプリが自分で開いて落ちると、ホーム画面になります）。
+見るアプリは、`--bundle-id` のアプリ、なければ前面に来たアプリと、送ったときに前面にいたアプリです（ホーム画面は見ません）。前面のアプリが自分で開いて落ちると、前面はホーム画面（iOS の SpringBoard、tvOS の HeadBoard）や、Apple TV では TV アプリになるためです。
 `--bundle-id` がなく、裏にいたアプリが前面に来る前に落ちたときは、どのアプリが開いたのか分からず、5 秒待って `{"ok":true}` を返します（`foreground` はホーム画面）。落ちるかを確かめたいときは `--bundle-id` を付けてください。
 理由の調べ方は、`relay launch` と同じです（「[起動してすぐ落ちるアプリ](#起動してすぐ落ちるアプリ)」）。
 
@@ -414,6 +434,10 @@ URL がアプリの中に届いたかは、設定アプリが開いたこと以�
 | `https://`、Safari | `ok`、1.10–1.23 秒（4 回） | – |
 
 確認を入れる前は、どれも `{"ok":true}` でした。
+
+Apple TV シミュレータ（tvOS 27.2）と Apple TV 4K の実機でも、同じアプリの tvOS 版で同じ組み合わせを試し、`relay launch` と合わせて結果は iOS と同じでした。
+「すぐ落ちる、アプリが裏にいる」の `--bundle-id` なしは、シミュレータでは `ok`（前面は HeadBoard）、実機では `app_exited` でした。どちらになるかは、落ちるのが前面に来る前か後かによります。
+実機で、落ちないアプリを止まった状態から開く・起動するのを 18 回繰り返し、`app_exited` にはなりませんでした。
 
 </details>
 

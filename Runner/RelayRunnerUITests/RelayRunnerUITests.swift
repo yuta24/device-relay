@@ -450,7 +450,7 @@ final class RelayRunnerUITests: XCTestCase {
       let (before, beforeFailed) = ignoringIssues { application.state }
       application.activate()
       // activate() says nothing when the app dies as it starts.
-      if exited(application, watch: RunnerLaunch.launchWatch(wasRunning: !beforeFailed && before != .notRunning)) {
+      if exitedApp([bundleID], watch: RunnerLaunch.launchWatch(wasRunning: !beforeFailed && before != .notRunning)) != nil {
         throw RunnerError.appExited(RunnerLaunch.exitedMessage(bundleID: bundleID))
       }
       lastActivatedBundleID = bundleID
@@ -523,6 +523,7 @@ final class RelayRunnerUITests: XCTestCase {
     var object: [String: Any] = [
       "ok": true,
       "device": [
+        "platform": Self.platform,
         "model": UIDevice.current.model,
         "systemVersion": UIDevice.current.systemVersion,
         "simulator": Self.isSimulator
@@ -592,9 +593,9 @@ final class RelayRunnerUITests: XCTestCase {
     }
     let arrived = waitForForeground(before: before, bundleID: bundleID)
     // Neither path says anything when the app dies handling the URL.
-    let opened = RunnerLaunch.openedApp(bundleID: bundleID, before: before, arrived: arrived, homeScreen: Self.homeScreenBundleID)
-    if let opened, exited(XCUIApplication(bundleIdentifier: opened), watch: RunnerLaunch.exitWatch) {
-      throw RunnerError.appExited(RunnerLaunch.exitedAfterOpenMessage(bundleID: opened, url: text))
+    let opened = RunnerLaunch.openedApps(bundleID: bundleID, before: before, arrived: arrived)
+    if let gone = exitedApp(opened, watch: RunnerLaunch.exitWatch) {
+      throw RunnerError.appExited(RunnerLaunch.exitedAfterOpenMessage(bundleID: gone, url: text))
     }
     if let bundleID {
       lastActivatedBundleID = bundleID
@@ -602,16 +603,29 @@ final class RelayRunnerUITests: XCTestCase {
     return .json(["ok": true, "foreground": foregroundApplication().json])
   }
 
-  /// Whether `application` stopped running within `watch` seconds (`RunnerLaunch.exited`). A read of its state that
-  /// fails (records an issue) counts as running, so it is neither `app_exited` nor `xcui_failed`.
-  private func exited(_ application: XCUIApplication, watch: TimeInterval) -> Bool {
-    RunnerLaunch.exited(watch: watch,
-                        isRunning: {
-                          let (state, failed) = self.ignoringIssues { application.state }
-                          return failed || state != .notRunning
-                        },
-                        now: { ProcessInfo.processInfo.systemUptime },
-                        pause: { _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: $0)) })
+  /// The first of `bundleIDs` found not running within `watch` seconds (`RunnerLaunch.exited`), or nil. A read of
+  /// a state that fails (records an issue) counts as running, so it is neither `app_exited` nor `xcui_failed`.
+  /// On an Apple TV, `state` read `notRunning` for an app that a URL had just started while it was in front with a
+  /// process: an app the accessibility client lists as active is running, whatever `state` says.
+  private func exitedApp(_ bundleIDs: [String], watch: TimeInterval) -> String? {
+    guard !bundleIDs.isEmpty else { return nil }
+    let applications = bundleIDs.map { XCUIApplication(bundleIdentifier: $0) }
+    var gone: String?
+    _ = RunnerLaunch.exited(watch: watch,
+                            isRunning: {
+                              for (bundleID, application) in zip(bundleIDs, applications) {
+                                let (state, failed) = self.ignoringIssues { application.state }
+                                if !failed, state == .notRunning,
+                                   self.activeApplications()?.contains(where: { $0.bundleIdentifier == bundleID }) != true {
+                                  gone = bundleID
+                                  return false
+                                }
+                              }
+                              return true
+                            },
+                            now: { ProcessInfo.processInfo.systemUptime },
+                            pause: { _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: $0)) })
+    return gone
   }
 
   /// Sends the URL and waits, up to `RunnerOpen.acceptWait`, for the system to accept it or say why not.
@@ -2268,6 +2282,14 @@ final class RelayRunnerUITests: XCTestCase {
     }
     return ["version": value("RelayRunnerVersion"), "sourceHash": value("RelayRunnerSourceHash")]
   }()
+
+  /// The platform as `relay devices` names it (`iOS` on an iPad too), for `/health`'s `device.platform`: what
+  /// the commands for one platform only (`unsupported_on_platform` on the other) can be checked against.
+  #if os(tvOS)
+  private static let platform = "tvOS"
+  #else
+  private static let platform = "iOS"
+  #endif
 
   /// The device, not the runner's idiom: only iPads have app windows.
   private static let isPad = UIDevice.current.model.hasPrefix("iPad")

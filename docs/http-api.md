@@ -38,6 +38,7 @@
 
 `activate()` は、起動したアプリのプロセスがすぐに終わっても失敗しません。そこで `/launch` は、`activate()` が返った後にアプリの状態（`XCUIApplication.state`）を読み、動いていなければ `422`、`app_exited` で答えます。
 止まっていたアプリを起動したときは、1 秒間、0.1 秒おきに読みます。この 1 秒は、起動の度に応答が遅くなる分です。もともと動いていたアプリを前面に出したときは、1 回だけ読みます。状態を読めなかったとき（XCUI が失敗を記録した）は、動いているとみなします。
+`notRunning` と読めても、非公開 API が前面のアプリとして挙げるアプリは動いているとみなします。Apple TV の実機で、URL で起動した直後のアプリが、前面にいてプロセスもあるのに `notRunning` と読めたためです。
 `/open` も、URL を開いたアプリを同じように確かめます（「[URL を開く（/open）](#url-を開くopen)」）。
 iOS シミュレータで次のアプリを試した結果です。
 
@@ -73,7 +74,7 @@ Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/sc
 - アプリのアイドルは待ちません（「[URL を開く](private-api.md#url-を開く)」）。システムが受け付けたかの答えは最大 30 秒待ち、答えがなければ `422`、`open_failed` です。
 - スキームを扱うアプリがない、`bundleId` のアプリで開けない場合は `422`、`open_failed` です。
 - `bundleId` のアプリが入っていないときも `open_failed` ですが、`relay open` は送る前に確かめて `app_not_installed` にします（「[URL を開く（relay open）](cli.md#url-を開くrelay-open)」）。
-- 前面に来るのを待った後、URL を開いたアプリ（`bundleId`。なければ前面に来たアプリ。前面が変わらないか、ホーム画面になったときは、送ったときに前面にいたアプリ）の状態を 1 秒間、0.1 秒おきに読みます。動いていなければ `422`、`app_exited` です。アプリは前面に来た後に URL を処理するので、もともと動いていたアプリも 1 秒見ます。そのため、成功した `/open` は 1 秒遅くなります。
+- 前面に来るのを待った後、URL を開いたアプリ（`bundleId`。なければ前面に来たアプリと、送ったときに前面にいたアプリ。ホーム画面は除く）の状態を 1 秒間、0.1 秒おきに読みます。動いていなければ `422`、`app_exited` です。アプリは前面に来た後に URL を処理するので、もともと動いていたアプリも 1 秒見ます。そのため、成功した `/open` は 1 秒遅くなります。
 - `bundleId` がなく、アプリが前面に来る前に落ちたときは、どのアプリが開いたのか分からないので確かめません。5 秒待って `{"ok":true}` を返し、`foreground` はホーム画面です。
 
 確かめた環境: iPhone 17 シミュレータ（iOS 27.2、Xcode 27.2）、iPhone 14 Pro（iOS 26.7.1、Xcode 27.2）。
@@ -108,11 +109,13 @@ tvOS では `orientation` は `landscapeLeft` 固定で、`screen` と `displays
 `/health` の例（横向きの Safari が前面のとき）:
 
 ```json
-{"coordinateSpace":"points","device":{"model":"iPhone","simulator":true,"systemVersion":"27.0"},
+{"coordinateSpace":"points","device":{"model":"iPhone","platform":"iOS","simulator":true,"systemVersion":"27.0"},
  "foreground":{"bundleId":"com.apple.mobilesafari","pid":42390,"source":"private"},"ok":true,
  "orientation":"landscapeLeft","runner":{"sourceHash":"<64 桁>","version":"0.12.0"},
  "screen":{"height":402,"scale":3,"width":874},"touchSynthesis":"private"}
 ```
+
+**プラットフォーム（device.platform）**: `iOS`（iPad も）か `tvOS` です。`relay devices` の `platform` と同じ値です。片方でしか使えないコマンド（「[プラットフォームで使えるコマンド](cli.md#プラットフォームで使えるコマンド)」）を送る前に、この値で確かめられます。これより前のランナーには `platform` がないので、クライアントはないことも扱ってください（`model` が `Apple TV` なら tvOS です）。
 
 **ランナーの版（runner）**: `/ping` と `/health` の成功時の応答には `runner` が入ります。`version` はランナーをビルドした relay のバージョン、`sourceHash` はビルドしたランナーのソースのハッシュ（SHA-256 の 16 進 64 桁）です。どちらもビルドのときに Info.plist に埋め込んだもので（docs/setup.md の「[ランナーの版](setup.md#ランナーの版ソースのハッシュ)」）、起動のしかたでは変わりません。relay を通さずにビルドしたランナーでは両方 `null` です。この版を返す前にビルドしたランナーには `runner` がないので、クライアントはないことも扱ってください。
 
@@ -126,7 +129,7 @@ tvOS では `orientation` は `landscapeLeft` 固定で、`screen` と `displays
 内側を開いて設定アプリが前面のときの例:
 
 ```json
-{"coordinateSpace":"points","device":{"model":"iPhone","simulator":true,"systemVersion":"27.2"},"display":3,
+{"coordinateSpace":"points","device":{"model":"iPhone","platform":"iOS","simulator":true,"systemVersion":"27.2"},"display":3,
  "displays":[{"height":678,"id":1,"main":true,"scale":3,"width":466},{"height":951,"id":3,"main":false,"scale":3,"width":669}],
  "foreground":{"bundleId":"com.apple.Preferences","pid":69025,"source":"private"},"ok":true,
  "orientation":"landscapeRight","screen":{"height":669,"scale":3,"width":951},"touchSynthesis":"private"}
