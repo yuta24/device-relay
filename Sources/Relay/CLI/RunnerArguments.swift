@@ -444,7 +444,7 @@ extension Arguments {
       scheme (an https:// link to the app itself, say). Waits up to \(Int(RunnerOpen.foregroundWait)) seconds for the app to
       come to the front, then prints the foreground app ({"ok":true,"foreground":{"bundleId":...}}).
       When the app already in front opens the URL, the whole wait passes unless --bundle-id names it.
-      The app that opened it (--bundle-id, else the one that came to the front, else the one in front
+      The app that opened it (--bundle-id, else the one that came to the front and the one in front
       when it was sent) is then watched for 1 s: one that crashed or quit handling the URL fails with
       app_exited (exit 6). Without --bundle-id, an app that dies before it comes to the front is not
       seen, and the answer is ok.
