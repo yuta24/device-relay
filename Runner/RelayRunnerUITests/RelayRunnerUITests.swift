@@ -592,8 +592,8 @@ final class RelayRunnerUITests: XCTestCase {
     }
     let arrived = waitForForeground(before: before, bundleID: bundleID)
     // Neither path says anything when the app dies handling the URL.
-    if let opened = RunnerLaunch.openedApp(bundleID: bundleID, arrived: arrived, homeScreen: Self.homeScreenBundleID),
-       exited(XCUIApplication(bundleIdentifier: opened), watch: RunnerLaunch.exitWatch) {
+    let opened = RunnerLaunch.openedApp(bundleID: bundleID, before: before, arrived: arrived, homeScreen: Self.homeScreenBundleID)
+    if let opened, exited(XCUIApplication(bundleIdentifier: opened), watch: RunnerLaunch.exitWatch) {
       throw RunnerError.appExited(RunnerLaunch.exitedAfterOpenMessage(bundleID: opened, url: text))
     }
     if let bundleID {

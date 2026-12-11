@@ -49,11 +49,13 @@ enum RunnerLaunch {
     "\(bundleID) is not running after it was given \(url): it crashed or quit as it handled the URL"
   }
 
-  /// The app `/open` watches: the one the request names, otherwise the one that came to the front, unless that
-  /// is the home screen (the URL went nowhere the runner can see).
-  static func openedApp(bundleID: String?, arrived: String?, homeScreen: String) -> String? {
+  /// The app `/open` watches: the one the request names; otherwise the one that came to the front; otherwise
+  /// `before`, the app in front when the URL was sent, which opens a URL of its own without leaving the front
+  /// (nothing arrived) and, when it dies doing so, leaves the home screen in front. The home screen itself is
+  /// never watched. An app that dies before it comes to the front is not found: `before` is then another app.
+  static func openedApp(bundleID: String?, before: String, arrived: String?, homeScreen: String) -> String? {
     if let bundleID { return bundleID }
-    guard let arrived, arrived != homeScreen else { return nil }
-    return arrived
+    if let arrived, arrived != homeScreen { return arrived }
+    return before != homeScreen ? before : nil
   }
 }

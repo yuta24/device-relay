@@ -74,14 +74,20 @@ struct RunnerLaunchTests {
 
   @Test func watchesTheAppTheURLWentTo() {
     let home = "com.apple.springboard"
+    func opened(_ bundleID: String?, before: String, arrived: String?) -> String? {
+      RunnerLaunch.openedApp(bundleID: bundleID, before: before, arrived: arrived, homeScreen: home)
+    }
     // The app the request names, whether or not it came to the front.
-    #expect(RunnerLaunch.openedApp(bundleID: "com.example", arrived: nil, homeScreen: home) == "com.example")
-    #expect(RunnerLaunch.openedApp(bundleID: "com.example", arrived: home, homeScreen: home) == "com.example")
+    #expect(opened("com.example", before: home, arrived: nil) == "com.example")
+    #expect(opened("com.example", before: "com.other", arrived: home) == "com.example")
     // Otherwise the app that came to the front.
-    #expect(RunnerLaunch.openedApp(bundleID: nil, arrived: "com.apple.mobilesafari", homeScreen: home) == "com.apple.mobilesafari")
-    // Nothing came, or only the home screen: nothing to watch.
-    #expect(RunnerLaunch.openedApp(bundleID: nil, arrived: nil, homeScreen: home) == nil)
-    #expect(RunnerLaunch.openedApp(bundleID: nil, arrived: home, homeScreen: home) == nil)
+    #expect(opened(nil, before: home, arrived: "com.apple.mobilesafari") == "com.apple.mobilesafari")
+    #expect(opened(nil, before: "com.example", arrived: "com.apple.mobilesafari") == "com.apple.mobilesafari")
+    // The app in front opened it itself: nothing changed, or it died and left the home screen.
+    #expect(opened(nil, before: "com.example", arrived: nil) == "com.example")
+    #expect(opened(nil, before: "com.example", arrived: home) == "com.example")
+    // From the home screen, with nothing coming to the front: nothing to watch.
+    #expect(opened(nil, before: home, arrived: nil) == nil)
   }
 
   @Test func watchesOnlyAnAppThatWasNotRunningOnLaunch() {
