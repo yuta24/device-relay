@@ -109,11 +109,13 @@ tvOS では `orientation` は `landscapeLeft` 固定で、`screen` と `displays
 `/health` の例（横向きの Safari が前面のとき）:
 
 ```json
-{"coordinateSpace":"points","device":{"model":"iPhone","simulator":true,"systemVersion":"27.0"},
+{"coordinateSpace":"points","device":{"model":"iPhone","platform":"iOS","simulator":true,"systemVersion":"27.0"},
  "foreground":{"bundleId":"com.apple.mobilesafari","pid":42390,"source":"private"},"ok":true,
  "orientation":"landscapeLeft","runner":{"sourceHash":"<64 桁>","version":"0.11.0"},
  "screen":{"height":402,"scale":3,"width":874},"touchSynthesis":"private"}
 ```
+
+**プラットフォーム（device.platform）**: `iOS`（iPad も）か `tvOS` です。`relay devices` の `platform` と同じ値です。片方でしか使えないコマンド（「[プラットフォームで使えるコマンド](cli.md#プラットフォームで使えるコマンド)」）を送る前に、この値で確かめられます。これより前のランナーには `platform` がないので、クライアントはないことも扱ってください（`model` が `Apple TV` なら tvOS です）。
 
 **ランナーの版（runner）**: `/ping` と `/health` の成功時の応答には `runner` が入ります。`version` はランナーをビルドした relay のバージョン、`sourceHash` はビルドしたランナーのソースのハッシュ（SHA-256 の 16 進 64 桁）です。どちらもビルドのときに Info.plist に埋め込んだもので（docs/setup.md の「[ランナーの版](setup.md#ランナーの版ソースのハッシュ)」）、起動のしかたでは変わりません。relay を通さずにビルドしたランナーでは両方 `null` です。この版を返す前にビルドしたランナーには `runner` がないので、クライアントはないことも扱ってください。
 
@@ -127,7 +129,7 @@ tvOS では `orientation` は `landscapeLeft` 固定で、`screen` と `displays
 内側を開いて設定アプリが前面のときの例:
 
 ```json
-{"coordinateSpace":"points","device":{"model":"iPhone","simulator":true,"systemVersion":"27.2"},"display":3,
+{"coordinateSpace":"points","device":{"model":"iPhone","platform":"iOS","simulator":true,"systemVersion":"27.2"},"display":3,
  "displays":[{"height":678,"id":1,"main":true,"scale":3,"width":466},{"height":951,"id":3,"main":false,"scale":3,"width":669}],
  "foreground":{"bundleId":"com.apple.Preferences","pid":69025,"source":"private"},"ok":true,
  "orientation":"landscapeRight","screen":{"height":669,"scale":3,"width":951},"touchSynthesis":"private"}

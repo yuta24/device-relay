@@ -1,11 +1,11 @@
 ---
 name: device-relay
-description: Drive iOS devices and iOS or tvOS simulators with the relay CLI (device-relay) to check how an app really behaves. It can launch apps, take screenshots to see the screen, read the element tree, and tap, long-press, swipe, and type, with nothing embedded in the app. Use when verifying an iOS or tvOS app change, when you need to know how a screen looks, when reproducing a UI bug, or when operating an iPhone app by touch or keyboard.
+description: Drive iOS and tvOS devices and simulators with the relay CLI (device-relay) to check how an app really behaves. It can launch apps, take screenshots to see the screen, read the element tree, and tap, long-press, swipe, and type, with nothing embedded in the app. Use when verifying an iOS or tvOS app change, when you need to know how a screen looks, when reproducing a UI bug, or when operating an iPhone app by touch or keyboard.
 ---
 
 # device-relay
 
-`relay` controls iOS devices and iOS or tvOS simulators through a long-running XCTest runner; apps need no changes.
+`relay` controls iOS and tvOS devices and simulators through a long-running XCTest runner; apps need no changes.
 Details: topic files in `references/` (index: [reference.md](reference.md)); read as needed.
 
 ## Before you start

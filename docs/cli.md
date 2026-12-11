@@ -147,6 +147,26 @@ relay crashes                                  # 直近 24 時間のクラッシ
 `logs` と `crashes` は「[ログとクラッシュ記録（relay logs / relay crashes）](#ログとクラッシュ記録relay-logs--relay-crashes)」で説明します。
 `install` と `uninstall` は「[アプリを入れる・消す（relay install / relay uninstall）](#アプリを入れる消すrelay-install--relay-uninstall)」で説明します。
 
+### プラットフォームで使えるコマンド
+
+サブコマンドはプラットフォームで分けていません。同じ名前のコマンドを、iOS でも tvOS でも使います。
+どちらのプラットフォームかは、`relay start` で選んだ端末で決まります。`relay health` の `device.platform`（`iOS` か `tvOS`）で確かめられます。
+片方でしか使えないコマンドやオプションを、もう片方で送ると、終了コード 6（`unsupported_on_platform`。tvOS の `find --hittable` は `hit_test_unavailable`）ですぐ返ります。
+
+| コマンド・オプション | iOS | tvOS |
+| --- | --- | --- |
+| `ping`・`health`・`foreground`・`screenshot`・`source`・`find`・`wait`・`launch`・`open`・`terminate`・`run` | ○ | ○ |
+| `status`・`stop`・`install`・`uninstall`・`logs`・`crashes` | ○ | ○ |
+| `type` | ○ | ○（キーボードを開いた後。`--key` と、多くの場合 `--clear` は使えない） |
+| `button` | `home`・`volumeUp`・`volumeDown`（音量は実機のみ） | `up`・`down`・`left`・`right`・`select`・`menu`・`playPause`・`home`、`--count`・`--duration` |
+| `focus` | – | ○ |
+| `find --has-focus` | ○（iPad のキーボード操作などのフォーカス。iPhone ではふつう一致しない） | ○ |
+| `tap`・`press`・`pinch`・`swipe`・`adjust`・`key`・`orientation` | ○ | – |
+| `hinge` | Duo のシミュレータのみ | – |
+| `find --hittable`、スクロールして探す（`--scroll`） | ○ | – |
+| `launch --console` | シミュレータのみ | シミュレータのみ |
+| `record` | シミュレータと、USB でつないだ実機 | シミュレータのみ（Apple TV の実機は USB でつながらない） |
+
 ### 観察と要素の検索
 
 `relay find` は、セレクタに一致する要素を探します。一致がなくても終了コード 0（`"count":0`）です。
