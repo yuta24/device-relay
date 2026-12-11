@@ -2,7 +2,7 @@
 
 以前の版から更新するときに、スクリプトや設定を直す必要がある変更を書きます。すべての変更の一覧は GitHub の [Releases](https://github.com/yuta24/device-relay/releases) にあります。全体の入口は [README](README.ja.md) です。
 
-## 未リリース
+## 0.12.0
 
 ### Apple TV シミュレータ
 
@@ -23,6 +23,11 @@
 `relay open`（HTTP `POST /open`）も、URL を開いたアプリが起動中や URL の処理中に落ちると `app_exited` を返します。開いたアプリを 1 秒見るので、成功した `relay open` はその分遅くなります（iOS シミュレータの Safari で約 0.1 秒から約 1.2 秒）。`--bundle-id` がなく、アプリが前面に来る前に落ちたときは捉えられません。[URL を開く](docs/cli.md#url-を開くrelay-open)
 
 ランナーの作り直しが必要です。古いランナーは、落ちたアプリにもこれまでどおり `{"ok":true}` を返します。
+
+### 更新の後にすること
+
+- ランナーは、次の `relay start` で自動でビルドし直します。すでに動いているランナーは `relay stop` してから起動し直してください。
+- エージェントのスキルを入れている場合は、`relay skill install`（または `--global`）で入れ直してください。tvOS（フォーカスの移動、リモコン、Apple TV の実機）と `app_exited` の説明が加わります。
 
 ## 0.11.0
 
