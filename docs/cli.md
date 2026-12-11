@@ -277,6 +277,19 @@ relay: image 471x1024 px, screen 402x874 pt, 1.172 px/pt (tap in points: px / 1.
 `open --bundle-id` は、`launch` と同じように確かめます（「[URL を開く（relay open）](#url-を開くrelay-open)」）。
 `terminate` は成功し、`find` などは `xcui_failed` になります。
 
+#### 起動してすぐ落ちるアプリ
+
+起動したアプリが起動中や起動の直後に落ちると、`relay launch` は終了コード 6 で `app_exited` を返します。
+ランナーは `activate()` の後にアプリが動いているかを読みます。止まっていたアプリを起動したときは 1 秒間見ます（「[アプリの起動（/launch）](http-api.md#アプリの起動launch)」）。
+
+| 出力先 | 出力 |
+| --- | --- |
+| stdout | `{"code":"app_exited","error":"<id> is not running after the launch: it crashed or quit as it started","ok":false}` |
+| stderr | `relay: see why with relay crashes --bundle-id <id> …` |
+
+理由は `relay crashes --bundle-id <id>` のクラッシュレポートと `relay logs` で確かめます。クラッシュレポートは、現れるまで 10〜20 秒かかることがあります。
+1 秒より後に落ちるアプリは `{"ok":true}` のままです。続けて `relay foreground` や `relay screenshot` で、アプリが前面にあるかを確かめてください。
+
 #### 入っていないアプリを起動したときの待ち時間
 
 入っていないアプリの起動をランナーに送ると、CLI の打ち切り後も busy が続くことがあります（「[応答の待ち時間](#応答の待ち時間)」）。
@@ -466,7 +479,7 @@ relay が自分で出す JSON は、すべて **1 行・キーを辞書順・`/`
 | `3` | ランナーに届かない（runner.json がない、接続できない・タイムアウト、接続が OS に拒否された） |
 | `4` | `401`: runner.json のトークンが動いているランナーのものではない（古いファイル、別のランナー） |
 | `5` | `409`（busy）: 再試行してよい |
-| `6` | `422` の XCUI の失敗（フォーカスがない、要素が見つからない・1 つに決まらない、URL を開けないなど）、または `relay launch`・`relay open --bundle-id`・`relay uninstall` の `app_not_installed` |
+| `6` | `422` の XCUI の失敗（フォーカスがない、要素が見つからない・1 つに決まらない、URL を開けない、起動したアプリがすぐ落ちたなど）、または `relay launch`・`relay open --bundle-id`・`relay uninstall` の `app_not_installed` |
 | `7` | `400` とその他の 4xx |
 | `8` | 5xx などそれ以外 |
 | `130` / `143` | `relay logs` を SIGINT / SIGTERM で止めた（`--follow` を止めたときを含む） |
@@ -544,6 +557,7 @@ code を返さない古いランナーでは、`401`・`409` のヒントだけ�
 | `element_still_present` | もっと待つ（`find --gone --timeout <秒>` を繰り返す）か、`relay screenshot` で画面を確かめる |
 | `remote_view_position_unknown` | `relay screenshot` で位置を確かめ、`relay tap <x> <y>` で座標を指定する |
 | `open_failed` | URL のスキームと、それを扱うアプリが入っているかを確かめる。`--bundle-id <id>` でそのアプリに渡せる |
+| `app_exited` | `relay crashes --bundle-id <id>`（現れるまで 10〜20 秒かかることがある）と `relay logs` で理由を確かめ、アプリを直してから起動し直す |
 | `element_not_adjustable` | `relay find` で要素の型を確かめる。ピッカーは `--type pickerWheel` で列を選ぶ |
 | `focus_unreachable` | 応答の `focused` が今フォーカスのある要素。`relay source --format compact`（`hasFocus`）で確かめ、`relay button` で近くまで動かすか、要素を含むボタンやセルを指定して送り直す |
 | `adjust_failed` | 応答の `value`（と `position`）が今の値で、変わっていることがある。`relay find` で確かめる。ホイールは一覧にある値だけ、段階のあるスライダーは段階の値だけを受け付ける |
@@ -752,6 +766,7 @@ relay console stop <captureID>
 ```
 
 停止中のアプリを `simctl launch --console-pty` で起動し、ランナーの `/launch` で前面化します。
+ランナーから見るとアプリはもう動いているので、`/launch` はアプリの状態を 1 回だけ読みます。そのため `app_exited` になるのは、前面化までに落ちたアプリだけです。iOS シミュレータでは、シーンの接続の 0.5 秒後に落ちるアプリが `{"ok":true}` を返しました。落ちたときの出力は、採取したファイルに残ります（`Fatal error: …`）。
 起動済みなら終了コード 1 で、元のプロセスも保存先もそのままです。起動し直してよいときは `--console ./host.log --restart` を指定します。
 `--restart` は元のアプリを終了させます。その後の起動が失敗すると、アプリは停止したままになる場合があります。
 起動に失敗した場合、ワーカーの終了を確認し、作成時と同じ空ファイルであれば取り除きます。別のファイルへの置き換え、書き込み済み、終了未確認の場合には保存先が残ります。

@@ -16,6 +16,12 @@
 
 ランナーの作り直しが必要です。動作中なら `relay stop` して `relay start --rebuild` で起動し直してください。古いランナーでは、`relay focus`、`--has-focus`、`button --count`・`--duration` が `runner_bad_response`（終了コード 8）になります。エージェントのスキルを入れている場合は、`relay skill install`（または `--global`）で入れ直してください。
 
+### 起動してすぐ落ちるアプリ
+
+`relay launch`（HTTP `POST /launch`）は、起動したアプリが起動中や起動の直後に落ちると、`{"ok":true}` ではなく新しい code `app_exited`（終了コード 6）を返します。止まっていたアプリを起動したときは、落ちていないかを 1 秒見るので、応答がその分遅くなります（iOS シミュレータで 1.75 秒から 2.73 秒）。もともと動いていたアプリを前面に出すときは遅くなりません。[アプリの起動](docs/http-api.md#アプリの起動launch)
+
+ランナーの作り直しが必要です。古いランナーは、落ちたアプリにもこれまでどおり `{"ok":true}` を返します。
+
 ## 0.11.0
 
 ### relay logs の絞り込みと件数制限

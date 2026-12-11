@@ -419,6 +419,8 @@ extension Arguments {
       (relay install <app> installs one). When the check cannot tell (relay: cannot tell whether <id> is
       installed ...), the app is sent anyway; a missing app then keeps the runner busy for minutes.
       com.apple.* apps are not checked on a device. Waits up to 150 seconds for the answer.
+      An app that is not running right after it is launched (it crashed or quit as it started) fails with
+      app_exited (exit 6): a cold start is watched for 1 s more, an app already running is read once.
       --console captures simulator stdout and stderr together from launch in a new 0600 file
       (16 MiB maximum). A running app requires --restart. Returns JSON with console.captureID.
       If capture or the captured app process ends during foreground activation, launch returns

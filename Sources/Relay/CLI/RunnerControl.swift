@@ -495,6 +495,9 @@ enum RunnerControl {
     case .openFailed:
       return "check the URL's scheme and that the app that handles it is installed; relay open <url> --bundle-id <id> "
         + "sends it to that app"
+    case .appExited:
+      return "see why with relay crashes --bundle-id <id> (a crash report can take 10-20 s to appear) and relay logs, "
+        + "fix the app, then launch it again"
     case .notFound:
       return "no such endpoint; the runner may be older than this relay (relay start --rebuild builds it again)"
     default:

@@ -24,6 +24,7 @@
 		111111111111111111111124 /* RelayURLOpener.m in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223A /* RelayURLOpener.m */; };
 		B11111111111111111111111 /* RelayHinge.m in Sources */ = {isa = PBXBuildFile; fileRef = B22222222222222222222222 /* RelayHinge.m */; };
 		111111111111111111111125 /* RunnerOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223C /* RunnerOpen.swift */; };
+		1111111111111111111111A0 /* RunnerLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2222222222222222222222A0 /* RunnerLaunch.swift */; };
 		111111111111111111111127 /* RunnerAdjusting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223E /* RunnerAdjusting.swift */; };
 		111111111111111111111118 /* RunnerKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222D /* RunnerKeyboard.swift */; };
 		111111111111111111111119 /* RunnerElementTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222E /* RunnerElementTree.swift */; };
@@ -53,6 +54,7 @@
 		D7000000000000000000001C /* RelayURLOpener.m in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223A /* RelayURLOpener.m */; };
 		D7000000000000000000001D /* RunnerKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222D /* RunnerKeyboard.swift */; };
 		D7000000000000000000001E /* RunnerOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223C /* RunnerOpen.swift */; };
+		D700000000000000000000A0 /* RunnerLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2222222222222222222222A0 /* RunnerLaunch.swift */; };
 		D7000000000000000000001F /* RunnerAdjusting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222223E /* RunnerAdjusting.swift */; };
 		D70000000000000000000020 /* RunnerElementTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22222222222222222222222E /* RunnerElementTree.swift */; };
 		D70000000000000000000021 /* RunnerCommandGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222230 /* RunnerCommandGate.swift */; };
@@ -109,6 +111,7 @@
 		B33333333333333333333333 /* RelayHinge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RelayRunnerUITests/RelayHinge.h; sourceTree = "<group>"; };
 		22222222222222222222222D /* RunnerKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerKeyboard.swift; sourceTree = "<group>"; };
 		22222222222222222222223C /* RunnerOpen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerOpen.swift; sourceTree = "<group>"; };
+		2222222222222222222222A0 /* RunnerLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerLaunch.swift; sourceTree = "<group>"; };
 		22222222222222222222223E /* RunnerAdjusting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerAdjusting.swift; sourceTree = "<group>"; };
 		22222222222222222222222E /* RunnerElementTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerElementTree.swift; sourceTree = "<group>"; };
 		222222222222222222222230 /* RunnerCommandGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Sources/Relay/Shared/RunnerCommandGate.swift; sourceTree = "<group>"; };
@@ -194,6 +197,7 @@
 				22222222222222222222222B /* RunnerRequestValues.swift */,
 				22222222222222222222222D /* RunnerKeyboard.swift */,
 				22222222222222222222223C /* RunnerOpen.swift */,
+				2222222222222222222222A0 /* RunnerLaunch.swift */,
 				22222222222222222222223E /* RunnerAdjusting.swift */,
 				22222222222222222222222E /* RunnerElementTree.swift */,
 				222222222222222222222230 /* RunnerCommandGate.swift */,
@@ -370,6 +374,7 @@
 				B11111111111111111111111 /* RelayHinge.m in Sources */,
 				111111111111111111111118 /* RunnerKeyboard.swift in Sources */,
 				111111111111111111111125 /* RunnerOpen.swift in Sources */,
+				1111111111111111111111A0 /* RunnerLaunch.swift in Sources */,
 				111111111111111111111127 /* RunnerAdjusting.swift in Sources */,
 				111111111111111111111119 /* RunnerElementTree.swift in Sources */,
 				11111111111111111111111B /* RunnerCommandGate.swift in Sources */,
@@ -409,6 +414,7 @@
 				D7000000000000000000001C /* RelayURLOpener.m in Sources */,
 				D7000000000000000000001D /* RunnerKeyboard.swift in Sources */,
 				D7000000000000000000001E /* RunnerOpen.swift in Sources */,
+				D700000000000000000000A0 /* RunnerLaunch.swift in Sources */,
 				D7000000000000000000001F /* RunnerAdjusting.swift in Sources */,
 				D70000000000000000000020 /* RunnerElementTree.swift in Sources */,
 				D70000000000000000000021 /* RunnerCommandGate.swift in Sources */,
