@@ -444,6 +444,9 @@ extension Arguments {
       scheme (an https:// link to the app itself, say). Waits up to \(Int(RunnerOpen.foregroundWait)) seconds for the app to
       come to the front, then prints the foreground app ({"ok":true,"foreground":{"bundleId":...}}).
       When the app already in front opens the URL, the whole wait passes unless --bundle-id names it.
+      The app that opened it (--bundle-id, or the one that came to the front) is then watched for 1 s:
+      one that crashed or quit handling the URL fails with app_exited (exit 6). Without --bundle-id, an
+      app that dies before it comes to the front is not seen, and the answer is ok.
       Quote the URL for the shell and percent-encode it: a space or no scheme is a usage error (exit 2).
       A scheme no installed app handles fails with exit 6 (code open_failed). With --bundle-id, relay
       checks the app is installed first, as relay launch does: app_not_installed (exit 6) sends nothing

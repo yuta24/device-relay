@@ -14,7 +14,7 @@ struct RunnerLaunchTests {
   private func exited(exitAt: TimeInterval?, wasRunning: Bool = false, clock: Clock = Clock()) -> Bool {
     let start = clock.time
     return RunnerLaunch.exited(
-      wasRunning: wasRunning,
+      watch: RunnerLaunch.launchWatch(wasRunning: wasRunning),
       isRunning: {
         clock.reads += 1
         return exitAt.map { clock.time - start < $0 } ?? true
@@ -66,5 +66,26 @@ struct RunnerLaunchTests {
     let message = RunnerLaunch.exitedMessage(bundleID: "com.example")
     #expect(message.hasPrefix("com.example is not running"))
     #expect(message.contains("crashed"))
+    let opened = RunnerLaunch.exitedAfterOpenMessage(bundleID: "com.example", url: "myapp://item/42")
+    #expect(opened.hasPrefix("com.example is not running"))
+    #expect(opened.contains("myapp://item/42"))
+    #expect(opened.contains("handled the URL"))
+  }
+
+  @Test func watchesTheAppTheURLWentTo() {
+    let home = "com.apple.springboard"
+    // The app the request names, whether or not it came to the front.
+    #expect(RunnerLaunch.openedApp(bundleID: "com.example", arrived: nil, homeScreen: home) == "com.example")
+    #expect(RunnerLaunch.openedApp(bundleID: "com.example", arrived: home, homeScreen: home) == "com.example")
+    // Otherwise the app that came to the front.
+    #expect(RunnerLaunch.openedApp(bundleID: nil, arrived: "com.apple.mobilesafari", homeScreen: home) == "com.apple.mobilesafari")
+    // Nothing came, or only the home screen: nothing to watch.
+    #expect(RunnerLaunch.openedApp(bundleID: nil, arrived: nil, homeScreen: home) == nil)
+    #expect(RunnerLaunch.openedApp(bundleID: nil, arrived: home, homeScreen: home) == nil)
+  }
+
+  @Test func watchesOnlyAnAppThatWasNotRunningOnLaunch() {
+    #expect(RunnerLaunch.launchWatch(wasRunning: false) == RunnerLaunch.exitWatch)
+    #expect(RunnerLaunch.launchWatch(wasRunning: true) == 0)
   }
 }
