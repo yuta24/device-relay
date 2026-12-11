@@ -4,9 +4,11 @@ The same commands serve iOS and tvOS: `relay health` tells which (`device.platfo
 
 | Platform | Only there |
 | --- | --- |
-| iOS | `tap`, `press`, `pinch`, `swipe`, `adjust`, `key`, `orientation`, `hinge` (Duo simulator), `find --hittable`, scroll search; `button` `home`, `volumeUp`, `volumeDown` |
-| tvOS | `focus` (and `find --has-focus`, which matches little on iOS), `button` `up`/`down`/`left`/`right`/`select`/`menu`/`playPause` and `--count` / `--duration`. `type` works once the keyboard is open, without `--key` |
+| iOS | `tap`, `press`, `pinch`, `swipe`, `adjust`, `key`, `orientation`, `hinge` (Duo simulator), `find --hittable`, scroll search (`--scroll`), `type --key`; `button` `volumeUp`, `volumeDown` (devices) |
+| tvOS | `focus`; `button` `up`/`down`/`left`/`right`/`select`/`menu`/`playPause` and `--count` / `--duration` |
 | Simulators only | `launch --console`. `record` also takes an iPhone/iPad over USB, but not an Apple TV device |
+
+Everything else works on both, `button home` and `find --has-focus` included (on iOS, the focus of an iPad's keyboard navigation; it matches little on an iPhone). On tvOS, `type` works once `button select` has opened the keyboard.
 
 | Command | Usage |
 | --- | --- |

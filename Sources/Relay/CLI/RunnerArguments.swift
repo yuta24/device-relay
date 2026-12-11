@@ -216,9 +216,10 @@ extension Arguments {
     "health": (
       "relay health",
       """
-      What to know before operating the device: its model and OS (device), the screen size in points
-      (screen; a tap must be inside it), the orientation, the touch and typing paths (touchSynthesis,
-      typeSynthesis: private or xcui), and the foreground app. It is a command like the others: while
+      What to know before operating the device: its platform (device.platform: iOS or tvOS, which
+      tells the commands it takes; relay --help lists those for one platform only), model, and OS
+      (device), the screen size in points (screen; a tap must be inside it), the orientation, the
+      touch and typing paths (touchSynthesis, typeSynthesis: private or xcui), and the foreground app. It is a command like the others: while
       another runs it fails with exit 5 (busy); relay ping answers even then.
       displays lists the device's displays ({"id","width","height" in portrait points,"scale","main"}):
       one on most devices, two on iPhone Duo. display is the id of the one the foreground app is on, and
