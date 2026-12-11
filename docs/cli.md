@@ -289,6 +289,7 @@ relay: image 471x1024 px, screen 402x874 pt, 1.172 px/pt (tap in points: px / 1.
 
 理由は `relay crashes --bundle-id <id>` のクラッシュレポートと `relay logs` で確かめます。クラッシュレポートは、現れるまで 10〜20 秒かかることがあります。
 1 秒より後に落ちるアプリは `{"ok":true}` のままです。続けて `relay foreground` や `relay screenshot` で、アプリが前面にあるかを確かめてください。
+`relay open` で起動したアプリは、落ちても確かめません（`{"ok":true}` を返します）。
 
 #### 入っていないアプリを起動したときの待ち時間
 
