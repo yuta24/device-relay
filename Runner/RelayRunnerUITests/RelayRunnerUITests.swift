@@ -523,6 +523,7 @@ final class RelayRunnerUITests: XCTestCase {
     var object: [String: Any] = [
       "ok": true,
       "device": [
+        "platform": Self.platform,
         "model": UIDevice.current.model,
         "systemVersion": UIDevice.current.systemVersion,
         "simulator": Self.isSimulator
@@ -2268,6 +2269,14 @@ final class RelayRunnerUITests: XCTestCase {
     }
     return ["version": value("RelayRunnerVersion"), "sourceHash": value("RelayRunnerSourceHash")]
   }()
+
+  /// The platform as `relay devices` names it (`iOS` on an iPad too), for `/health`'s `device.platform`: what
+  /// the commands for one platform only (`unsupported_on_platform` on the other) can be checked against.
+  #if os(tvOS)
+  private static let platform = "tvOS"
+  #else
+  private static let platform = "iOS"
+  #endif
 
   /// The device, not the runner's idiom: only iPads have app windows.
   private static let isPad = UIDevice.current.model.hasPrefix("iPad")

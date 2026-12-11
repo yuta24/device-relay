@@ -367,7 +367,7 @@ extension Arguments {
     "key": ("relay key return|delete|space [--bundle-id <id>]", "Sends one special key to the element with keyboard focus on iOS."),
     "button": ("relay button <NAME> [--count <n>] [--duration <s>]", """
     iOS: home, volumeUp, volumeDown (volume buttons on physical devices only).
-    tvOS Simulator: up, down, left, right, select, menu, playPause, home.
+    tvOS (simulator and Apple TV): up, down, left, right, select, menu, playPause, home.
     The response means the press completed. Home can take a few seconds to switch apps.
     tvOS only: --count presses the button 1-\(RunnerRequestValues.maxButtonCount) times in a row (down --count 5
     moves the focus five rows), and --duration holds each press for \(RunnerRequestValues.buttonDurationRange.lowerBound)-\(Int(RunnerRequestValues.buttonDurationRange.upperBound)) seconds (select

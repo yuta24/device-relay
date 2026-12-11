@@ -651,6 +651,10 @@ enum Arguments {
   Runner commands (operate the runner relay start launched; relay <command> --help for details):
   \(listedRunnerCommands.map { "  " + runnerUsages[$0]!.synopsis }.joined(separator: "\n"))
 
+  The same commands serve iOS and tvOS; relay health tells which (device.platform). iOS only: tap,
+  press, pinch, swipe, adjust, key, orientation, hinge. tvOS only: focus, and button --count and
+  --duration. Sent to the other platform, they are exit 6 (unsupported_on_platform).
+
   ping, health, and status: ping asks whether the runner is alive and busy, and answers even while a
   command runs; health returns the screen size and the like, and fails with exit 5 while a command
   runs; status also reads runner.json and looks at the relay start behind it.

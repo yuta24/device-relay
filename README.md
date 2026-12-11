@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/yuta24/device-relay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yuta24/device-relay/actions/workflows/ci.yml?query=branch%3Amain)
 
-A CLI for driving iOS devices and iOS or tvOS simulators from a Mac — for people, scripts, and coding agents — with nothing embedded in the app under test.
+A CLI for driving iOS and tvOS devices and simulators (iPhone, iPad, Apple TV) from a Mac — for people, scripts, and coding agents — with nothing embedded in the app under test.
 
 ## Overview
 
