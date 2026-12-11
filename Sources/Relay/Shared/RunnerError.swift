@@ -59,6 +59,8 @@ enum RunnerErrorCode: String, CaseIterable {
   case clearFailed = "clear_failed"
   /// 422: `/open` was refused: no installed app handles the URL, or the app named could not open it.
   case openFailed = "open_failed"
+  /// 422: `/launch` brought the app up, but it stopped running within a second (it crashed or quit as it started).
+  case appExited = "app_exited"
   /// 422: no simulator hinge or required runtime API; nothing was sent.
   case hingeUnavailable = "hinge_unavailable"
   /// 422: angle confirmation or display settling timed out after sending.
@@ -125,6 +127,8 @@ enum RunnerError: Error, CustomStringConvertible {
   case coveredByOtherApp(RunnerCoverage.Covered)
   /// `/open` was refused (422).
   case openFailed(String)
+  /// The app `/launch` brought up stopped running at once (422).
+  case appExited(String)
   /// `/type`'s `clear` did not empty the field (422); nothing was typed.
   case clearFailed(RunnerClearing.NotCleared)
   /// A selector that didn't lead to one touchable element; answered with the failure's JSON.
@@ -147,7 +151,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .internalError(let message), .touchFailed(let message), .touchSynthesisError(let message),
          .actionFailed(let message), .touchUnreachable(let message), .displayUnknown(let message),
          .windowPositionUnknown(let message), .typingFailed(let message, _), .openFailed(let message),
-         .hitTestUnavailable(let message):
+         .hitTestUnavailable(let message), .appExited(let message):
       return message
     case .noKeyboardFocus(let bundleID): return RunnerTyping.missingKeyboardFocusMessage(bundleID: bundleID)
     case .coveredByOtherApp(let covered): return covered.message
@@ -167,7 +171,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .typingFailed(_, let status): return status
     case .unsupportedOnPlatform, .touchFailed, .actionFailed, .touchUnreachable, .noKeyboardFocus, .displayUnknown, .windowPositionUnknown,
          .hitTestUnavailable, .coveredByOtherApp, .elementNotResolved, .openFailed, .clearFailed, .notAdjustable, .adjustFailed,
-         .focusUnreachable: return 422
+         .focusUnreachable, .appExited: return 422
     }
   }
 
@@ -189,6 +193,7 @@ enum RunnerError: Error, CustomStringConvertible {
     case .hitTestUnavailable: return .hitTestUnavailable
     case .coveredByOtherApp: return .coveredByOtherApp
     case .openFailed: return .openFailed
+    case .appExited: return .appExited
     case .clearFailed: return .clearFailed
     case .elementNotResolved(let failure): return failure.code
     case .notAdjustable: return .elementNotAdjustable

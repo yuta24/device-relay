@@ -68,6 +68,7 @@ struct RunnerControlHintTests {
 
   @Test func hintsByCode() {
     #expect(RunnerControl.hint(for: .actionFailed, errorCode: .openFailed, infoURL: infoURL)?.contains("--bundle-id") == true)
+    #expect(RunnerControl.hint(for: .actionFailed, errorCode: .appExited, infoURL: infoURL)?.contains("relay crashes") == true)
     let keyboard = RunnerControl.hint(for: .actionFailed, errorCode: .noKeyboardFocus, infoURL: infoURL)
     #expect(keyboard?.contains("on iOS, tap the text field first") == true)
     #expect(keyboard?.contains("On tvOS") == true && keyboard?.contains("open the keyboard with relay button select") == true)

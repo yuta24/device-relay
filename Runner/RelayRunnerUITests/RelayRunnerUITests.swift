@@ -444,7 +444,21 @@ final class RelayRunnerUITests: XCTestCase {
     #endif
     case ("POST", "/launch"):
       let bundleID = try RunnerJSON(request.body).string("bundleId")
-      XCUIApplication(bundleIdentifier: bundleID).activate()
+      let application = XCUIApplication(bundleIdentifier: bundleID)
+      // A read of the state that fails (records an issue) must not become xcui_failed: before activate() it
+      // counts as not running, so the app is watched; while watching, as running, so it is not app_exited.
+      let (before, beforeFailed) = ignoringIssues { application.state }
+      application.activate()
+      // activate() says nothing when the app dies as it starts.
+      if RunnerLaunch.exited(wasRunning: !beforeFailed && before != .notRunning,
+                             isRunning: {
+                               let (state, failed) = self.ignoringIssues { application.state }
+                               return failed || state != .notRunning
+                             },
+                             now: { ProcessInfo.processInfo.systemUptime },
+                             pause: { _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: $0)) }) {
+        throw RunnerError.appExited(RunnerLaunch.exitedMessage(bundleID: bundleID))
+      }
       lastActivatedBundleID = bundleID
       return ok()
     case ("POST", "/open"):
