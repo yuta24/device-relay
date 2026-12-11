@@ -72,22 +72,25 @@ struct RunnerLaunchTests {
     #expect(opened.contains("handled the URL"))
   }
 
-  @Test func watchesTheAppTheURLWentTo() {
+  @Test func watchesTheAppsTheURLMayHaveGoneTo() {
     let home = "com.apple.springboard"
-    func opened(_ bundleID: String?, before: String, arrived: String?) -> String? {
-      RunnerLaunch.openedApp(bundleID: bundleID, before: before, arrived: arrived, homeScreen: home)
+    func opened(_ bundleID: String?, before: String, arrived: String?) -> [String] {
+      RunnerLaunch.openedApps(bundleID: bundleID, before: before, arrived: arrived)
     }
     // The app the request names, whether or not it came to the front.
-    #expect(opened("com.example", before: home, arrived: nil) == "com.example")
-    #expect(opened("com.example", before: "com.other", arrived: home) == "com.example")
-    // Otherwise the app that came to the front.
-    #expect(opened(nil, before: home, arrived: "com.apple.mobilesafari") == "com.apple.mobilesafari")
-    #expect(opened(nil, before: "com.example", arrived: "com.apple.mobilesafari") == "com.apple.mobilesafari")
-    // The app in front opened it itself: nothing changed, or it died and left the home screen.
-    #expect(opened(nil, before: "com.example", arrived: nil) == "com.example")
-    #expect(opened(nil, before: "com.example", arrived: home) == "com.example")
+    #expect(opened("com.example", before: home, arrived: nil) == ["com.example"])
+    #expect(opened("com.example", before: "com.other", arrived: home) == ["com.example"])
+    // Otherwise the app that came to the front, and the app that was in front.
+    #expect(opened(nil, before: home, arrived: "com.apple.mobilesafari") == ["com.apple.mobilesafari"])
+    #expect(opened(nil, before: "com.example", arrived: "com.apple.mobilesafari") == ["com.apple.mobilesafari", "com.example"])
+    // The app in front opened it itself: nothing changed, or it died and left the home screen (or the TV app) in front.
+    #expect(opened(nil, before: "com.example", arrived: nil) == ["com.example"])
+    #expect(opened(nil, before: "com.example", arrived: home) == ["com.example"])
+    #expect(opened(nil, before: "com.example", arrived: "com.apple.HeadBoard") == ["com.example"])
+    #expect(opened(nil, before: "com.example", arrived: "com.apple.TVWatchList") == ["com.apple.TVWatchList", "com.example"])
     // From the home screen, with nothing coming to the front: nothing to watch.
-    #expect(opened(nil, before: home, arrived: nil) == nil)
+    #expect(opened(nil, before: home, arrived: nil).isEmpty)
+    #expect(opened(nil, before: "com.apple.PineBoard", arrived: "com.apple.HeadBoard").isEmpty)
   }
 
   @Test func watchesOnlyAnAppThatWasNotRunningOnLaunch() {
