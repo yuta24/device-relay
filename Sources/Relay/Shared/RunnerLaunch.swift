@@ -1,7 +1,7 @@
 import Foundation
 
-/// `/launch` (and `relay launch`): after the app comes to the front, the runner watches it for a moment so an app
-/// that crashes or quits as it starts is an error, not `{"ok":true}`.
+/// `/launch` and `/open` (`relay launch`, `relay open`): after the app comes to the front, the runner watches it for
+/// a moment so an app that crashes or quits as it starts, or as it handles the URL, is an error, not `{"ok":true}`.
 ///
 /// XCUI's `activate()` says nothing when the app's process dies: an app that crashed in
 /// `application(_:didFinishLaunchingWithOptions:)`, or half a second after its scene connected, answered
@@ -19,11 +19,17 @@ enum RunnerLaunch {
   /// How often the app's state is read while it is watched.
   static let exitPoll: TimeInterval = 0.1
 
-  /// Whether the app stopped running: read at once, then, for an app that was not running before `activate()`
-  /// (`wasRunning` false), every `exitPoll` until `exitWatch` has passed. `isRunning` reads the app's state;
-  /// `pause` waits between reads.
-  static func exited(wasRunning: Bool, isRunning: () -> Bool, now: () -> TimeInterval, pause: (TimeInterval) -> Void) -> Bool {
-    let watch = wasRunning ? 0 : exitWatch
+  /// How long `/launch` watches the app: `exitWatch` for an app that was not running before `activate()`, none
+  /// (one read) for one that was. `/open` always watches for `exitWatch`: the app handles the URL after it comes
+  /// to the front, running or not (an app that crashed handling it answered `{"ok":true}` 0.2 to 0.5 s after the
+  /// URL was sent, while it was still starting or already gone).
+  static func launchWatch(wasRunning: Bool) -> TimeInterval {
+    wasRunning ? 0 : exitWatch
+  }
+
+  /// Whether the app stopped running: read at once, then every `exitPoll` until `watch` has passed.
+  /// `isRunning` reads the app's state; `pause` waits between reads.
+  static func exited(watch: TimeInterval, isRunning: () -> Bool, now: () -> TimeInterval, pause: (TimeInterval) -> Void) -> Bool {
     let start = now()
     while true {
       if !isRunning() { return true }
@@ -33,8 +39,23 @@ enum RunnerLaunch {
     }
   }
 
-  /// The `error` of an `app_exited` answer.
+  /// The `error` of an `app_exited` answer to `/launch`.
   static func exitedMessage(bundleID: String) -> String {
     "\(bundleID) is not running after the launch: it crashed or quit as it started"
+  }
+
+  /// The `error` of an `app_exited` answer to `/open`.
+  static func exitedAfterOpenMessage(bundleID: String, url: String) -> String {
+    "\(bundleID) is not running after it was given \(url): it crashed or quit as it handled the URL"
+  }
+
+  /// The app `/open` watches: the one the request names; otherwise the one that came to the front; otherwise
+  /// `before`, the app in front when the URL was sent, which opens a URL of its own without leaving the front
+  /// (nothing arrived) and, when it dies doing so, leaves the home screen in front. The home screen itself is
+  /// never watched. An app that dies before it comes to the front is not found: `before` is then another app.
+  static func openedApp(bundleID: String?, before: String, arrived: String?, homeScreen: String) -> String? {
+    if let bundleID { return bundleID }
+    if let arrived, arrived != homeScreen { return arrived }
+    return before != homeScreen ? before : nil
   }
 }

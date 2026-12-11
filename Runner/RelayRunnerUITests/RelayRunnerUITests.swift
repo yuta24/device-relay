@@ -445,18 +445,12 @@ final class RelayRunnerUITests: XCTestCase {
     case ("POST", "/launch"):
       let bundleID = try RunnerJSON(request.body).string("bundleId")
       let application = XCUIApplication(bundleIdentifier: bundleID)
-      // A read of the state that fails (records an issue) must not become xcui_failed: before activate() it
-      // counts as not running, so the app is watched; while watching, as running, so it is not app_exited.
+      // A read of the state that fails (records an issue) must not become xcui_failed: it counts as not running,
+      // so the app is watched.
       let (before, beforeFailed) = ignoringIssues { application.state }
       application.activate()
       // activate() says nothing when the app dies as it starts.
-      if RunnerLaunch.exited(wasRunning: !beforeFailed && before != .notRunning,
-                             isRunning: {
-                               let (state, failed) = self.ignoringIssues { application.state }
-                               return failed || state != .notRunning
-                             },
-                             now: { ProcessInfo.processInfo.systemUptime },
-                             pause: { _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: $0)) }) {
+      if exited(application, watch: RunnerLaunch.launchWatch(wasRunning: !beforeFailed && before != .notRunning)) {
         throw RunnerError.appExited(RunnerLaunch.exitedMessage(bundleID: bundleID))
       }
       lastActivatedBundleID = bundleID
@@ -596,11 +590,28 @@ final class RelayRunnerUITests: XCTestCase {
         throw RunnerError.openFailed(RunnerOpen.failureMessage(url: text, bundleID: bundleID, reason: reason))
       }
     }
-    waitForForeground(before: before, bundleID: bundleID)
+    let arrived = waitForForeground(before: before, bundleID: bundleID)
+    // Neither path says anything when the app dies handling the URL.
+    let opened = RunnerLaunch.openedApp(bundleID: bundleID, before: before, arrived: arrived, homeScreen: Self.homeScreenBundleID)
+    if let opened, exited(XCUIApplication(bundleIdentifier: opened), watch: RunnerLaunch.exitWatch) {
+      throw RunnerError.appExited(RunnerLaunch.exitedAfterOpenMessage(bundleID: opened, url: text))
+    }
     if let bundleID {
       lastActivatedBundleID = bundleID
     }
     return .json(["ok": true, "foreground": foregroundApplication().json])
+  }
+
+  /// Whether `application` stopped running within `watch` seconds (`RunnerLaunch.exited`). A read of its state that
+  /// fails (records an issue) counts as running, so it is neither `app_exited` nor `xcui_failed`.
+  private func exited(_ application: XCUIApplication, watch: TimeInterval) -> Bool {
+    RunnerLaunch.exited(watch: watch,
+                        isRunning: {
+                          let (state, failed) = self.ignoringIssues { application.state }
+                          return failed || state != .notRunning
+                        },
+                        now: { ProcessInfo.processInfo.systemUptime },
+                        pause: { _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: $0)) })
   }
 
   /// Sends the URL and waits, up to `RunnerOpen.acceptWait`, for the system to accept it or say why not.
@@ -619,17 +630,20 @@ final class RelayRunnerUITests: XCTestCase {
     }
   }
 
-  /// Waits up to `RunnerOpen.foregroundWait` for the app that opens the URL to be in front (`RunnerOpen.hasArrived`).
-  /// Without the private foreground lookup there is nothing to watch, so it returns at once.
-  private func waitForForeground(before: String, bundleID: String?) {
-    guard RelayActiveApplication.isAvailable else { return }
+  /// Waits up to `RunnerOpen.foregroundWait` for the app that opens the URL to be in front (`RunnerOpen.hasArrived`),
+  /// and returns it, or nil when none came. Without the private foreground lookup there is nothing to watch, so it
+  /// returns nil at once.
+  private func waitForForeground(before: String, bundleID: String?) -> String? {
+    guard RelayActiveApplication.isAvailable else { return nil }
     let deadline = Date(timeIntervalSinceNow: RunnerOpen.foregroundWait)
     while Date() < deadline {
-      if RunnerOpen.hasArrived(foreground: foregroundApplication().bundleID, before: before, bundleID: bundleID) {
-        return
+      let foreground = foregroundApplication().bundleID
+      if RunnerOpen.hasArrived(foreground: foreground, before: before, bundleID: bundleID) {
+        return foreground
       }
       _ = RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
     }
+    return nil
   }
 
   // MARK: - Foreground application
