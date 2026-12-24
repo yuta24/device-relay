@@ -110,3 +110,35 @@ struct SessionConflictTests {
     }
   }
 }
+
+// The check every relay start makes once it holds its locks. UDIDs and names are dummies.
+
+struct StartConflictTests {
+  private let alive: (RunnerInfo) -> RunnerPing = { _ in .alive(busy: false, busyForMs: nil) }
+  private let noOwner: (RunnerInfo) -> Int32? = { _ in nil }
+
+  /// `relay start` killed with kill -9 leaves its runner and runner.json, and frees the port's lock.
+  @Test func aRunnerLeftOnThePortStopsAStartWithoutASession() throws {
+    let home = try temporaryDirectory()
+    let options = StartOptions(port: 8310, portGiven: true)
+    #expect(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner) == nil)
+
+    try RunnerInfo(url: "http://127.0.0.1:8310/", token: "t", udid: "SIM", name: "iPhone 17").write(to: RunnerLocator.userURL(home: home))
+    let message = try #require(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner))
+    #expect(message.contains("already running at http://127.0.0.1:8310/ (iPhone 17)"))
+    #expect(BackgroundStart.startConflict(options, home: home, ping: { _ in .unreachable("refused") }, owner: noOwner) == nil)
+    #expect(BackgroundStart.startConflict(StartOptions(port: 8311, portGiven: true), home: home, ping: alive, owner: noOwner) == nil)
+  }
+
+  @Test func aSessionChecksOnlyItsOwnRunnerJSON() throws {
+    let home = try temporaryDirectory()
+    try RunnerInfo(url: "http://127.0.0.1:8310/", token: "t", udid: "SIM").write(to: RunnerLocator.userURL(home: home))
+    let options = StartOptions(port: 8310, portGiven: true, session: "a")
+    #expect(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner) == nil)
+
+    try RunnerInfo(url: "http://127.0.0.1:8312/", token: "u", udid: "SIM-A", name: "iPhone A", session: "a")
+      .write(to: RelaySession.infoURL(name: "a", home: home))
+    let message = try #require(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner))
+    #expect(message.contains("session a already has a runner at http://127.0.0.1:8312/"))
+  }
+}

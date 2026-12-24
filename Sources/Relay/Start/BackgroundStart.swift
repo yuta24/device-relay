@@ -77,11 +77,20 @@ enum BackgroundStart {
       + "use it as it is, stop it with relay stop --session \(session), or pick another session name"
   }
 
-  /// `conflict(session:with:ping:)` for the session of `options`, if it has one.
-  static func sessionConflict(_ options: StartOptions, home: URL = UserHome.url) -> String? {
-    guard let session = options.session,
-          let existing = try? RunnerInfo.read(from: RelaySession.infoURL(name: session, home: home)) else { return nil }
-    return conflict(session: session, with: existing, ping: RunnerPing.check(existing))
+  /// Why the `relay start` of `options` must not start, given the runner.json it would write: the session's
+  /// (`conflict(session:with:ping:)`), else `~/.relay/runner.json` (`conflict(with:port:ping:owner:)`). Every start
+  /// checks once it holds its locks, so a runner left by a killed `relay start` stops the foreground too. The
+  /// detached start of `--background` checks again after the waiting one: it holds the same locks, so nothing
+  /// but itself can have launched a runner on its port since, and it sees what the first check saw.
+  static func startConflict(_ options: StartOptions, home: URL = UserHome.url,
+                            ping: (RunnerInfo) -> RunnerPing = { RunnerPing.check($0) },
+                            owner: (RunnerInfo) -> Int32? = { RelayProcess.runningRelayStart($0) }) -> String? {
+    if let session = options.session {
+      guard let existing = try? RunnerInfo.read(from: RelaySession.infoURL(name: session, home: home)) else { return nil }
+      return conflict(session: session, with: existing, ping: ping(existing))
+    }
+    guard let existing = try? RunnerInfo.read(from: RunnerLocator.userURL(home: home)) else { return nil }
+    return conflict(with: existing, port: options.port, ping: ping(existing), owner: owner(existing))
   }
 
   static func run(_ options: StartOptions, home: URL = UserHome.url) -> Int32 {
@@ -96,13 +105,7 @@ enum BackgroundStart {
       return fail("\(error)", code: .failure)
     }
     let infoURL = options.session.map { RelaySession.infoURL(name: $0, home: home) } ?? RunnerLocator.userURL(home: home)
-    if options.session != nil {
-      if let conflict = sessionConflict(options, home: home) {
-        return fail(conflict, code: .failure)
-      }
-    } else if let existing = try? RunnerInfo.read(from: infoURL),
-              let conflict = conflict(with: existing, port: options.port, ping: RunnerPing.check(existing),
-                                      owner: RelayProcess.runningRelayStart(existing)) {
+    if let conflict = startConflict(options, home: home) {
       return fail(conflict, code: .failure)
     }
 

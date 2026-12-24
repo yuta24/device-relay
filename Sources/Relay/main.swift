@@ -16,7 +16,7 @@ do {
     }
     // Held until this process exits, after the runner stopped (see StartLock).
     _ = try StartLocks.acquire(for: &options)
-    if let conflict = BackgroundStart.sessionConflict(options) {
+    if let conflict = BackgroundStart.startConflict(options) {
       throw SetupError(description: conflict)
     }
     // Here, not in --background's waiting process: every start comes through here, and holds its port now.
