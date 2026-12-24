@@ -48,6 +48,8 @@ struct LivenessMonitor {
 /// and the signal handlers run on other threads than `run()`.
 final class RunnerLauncher: Sendable {
   static let readyMarker = "RELAY_RUNNER_READY"
+  /// How the line about `--ready-timeout` starts, which `relay start --background` looks for in the log.
+  static let readyTimeoutMessage = "runner did not answer /health within "
 
   private let options: StartOptions
   private let udid: String
@@ -324,16 +326,28 @@ final class RunnerLauncher: Sendable {
         removeRunnerInfo(at: infoURL)
         return 1
       }
-    } else if process.isRunning {
-      info("runner did not answer /health within \(Int(options.readyTimeout))s; addresses reported: \(currentMarkerAddresses())")
+    } else if process.isRunning, !currentIsStopping() {
+      info("\(Self.readyTimeoutMessage)\(Int(options.readyTimeout))s; addresses reported: \(currentMarkerAddresses())")
       let reachability = options.allowWiFi ? "over the CoreDevice tunnel or Wi-Fi" : "over the CoreDevice tunnel (or pass --allow-wifi)"
       info("check \(runnerLogURL.path); the device must be reachable from this Mac \(reachability)")
+      info("stopping xcodebuild")
+      return Self.stopAfterReadyTimeout(process)
     }
 
     process.waitUntilExit()
     removeRunnerInfo(at: infoURL)
     info("runner exited with status \(process.terminationStatus)")
     return process.terminationStatus
+  }
+
+  /// After `--ready-timeout` runner.json is not written, so the runner is of no use however long xcodebuild runs:
+  /// stops it and returns 3 (`unavailable`), as `relay start --background` exits when the runner is not ready in time.
+  static func stopAfterReadyTimeout(_ process: Process) -> Int32 {
+    if process.isRunning {
+      process.terminate()
+    }
+    process.waitUntilExit()
+    return RunnerExitCode.unavailable.rawValue
   }
 
   /// Checks `/ping` every few seconds until xcodebuild exits. Returns false when the runner stopped
@@ -491,9 +505,16 @@ final class RunnerLauncher: Sendable {
     StartCancellation.handOver()
   }
 
-  /// The home copy is removed only while it is ours: a later `relay start` may have replaced it.
   private func removeRunnerInfo(at infoURL: URL) {
-    RunnerInfo.remove(at: infoURL)
+    Self.removeRunnerInfo(at: infoURL, userInfoURL: userInfoURL, token: token)
+  }
+
+  /// Removes runner.json and the home copy only while they hold `token`: without a session both are
+  /// `~/.relay/runner.json`, which a later `relay start` on another port may have replaced. A session's file
+  /// is written only by the `relay start` holding the session's lock, so there the check only keeps a start
+  /// that failed before ready from removing what a killed start of the session left (`relay stop` cleans it up).
+  static func removeRunnerInfo(at infoURL: URL, userInfoURL: URL?, token: String) {
+    RunnerInfo.remove(at: infoURL, ifTokenIs: token)
     if let userInfoURL {
       RunnerInfo.remove(at: userInfoURL, ifTokenIs: token)
     }

@@ -191,9 +191,9 @@ extension Arguments {
     device: <name> (<udid>), pid: <relay start's pid>, log: <its log>, and token: <runner.json path>.
     Exit status: 0 ready (--background), 1 a local failure (no device, a device in use, a failed build,
       the runner failing to start, a port or session already in use), 2 usage, 3 not ready in time
-      (--background: not launched within \(Int(BackgroundStart.launchTimeout / 60)) minutes, or no answer within
-      --ready-timeout seconds of the launch). Without --background, the exit status after the runner
-      ends is that of xcodebuild, or 1.
+      (no answer within --ready-timeout seconds of the launch, and xcodebuild is stopped; --background
+      also: not launched within \(Int(BackgroundStart.launchTimeout / 60)) minutes). Without --background, the exit
+      status after the runner ends is that of xcodebuild, or 1.
     """,
     "doctor": """
     ✗ is a problem to fix, and doctor exits 1. ! is a warning (unknown, or worth a look): it does not

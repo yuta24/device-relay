@@ -260,3 +260,46 @@ struct StartLogTests {
     }
   }
 }
+
+// What a relay start that ends removes. Tokens and UDIDs are dummies.
+
+struct RunnerInfoRemovalTests {
+  /// Without a session, runner.json and the home copy are the same file: a start on another port that ended
+  /// after another start replaced it must leave it.
+  @Test func leavesTheRunnerJSONOfALaterStart() throws {
+    let home = try temporaryDirectory()
+    let url = RunnerLocator.userURL(home: home)
+    try RunnerInfo(url: "http://127.0.0.1:8311/", token: "later", udid: "SIM-B").write(to: url)
+    RunnerLauncher.removeRunnerInfo(at: url, userInfoURL: url, token: "earlier")
+    #expect(try RunnerInfo.read(from: url).token == "later")
+
+    RunnerLauncher.removeRunnerInfo(at: url, userInfoURL: url, token: "later")
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+  }
+
+  @Test func removesASessionsFileOnlyWithItsToken() throws {
+    let home = try temporaryDirectory()
+    let url = RelaySession.infoURL(name: "a", home: home)
+    try RunnerInfo(url: "http://127.0.0.1:8310/", token: "left", udid: "SIM", session: "a").write(to: url)
+    RunnerLauncher.removeRunnerInfo(at: url, userInfoURL: nil, token: "mine")
+    #expect(FileManager.default.fileExists(atPath: url.path))
+
+    try RunnerInfo(url: "http://127.0.0.1:8310/", token: "mine", udid: "SIM", session: "a").write(to: url)
+    RunnerLauncher.removeRunnerInfo(at: url, userInfoURL: nil, token: "mine")
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+  }
+}
+
+struct ReadyTimeoutTests {
+  /// runner.json is not written after --ready-timeout, so xcodebuild is stopped rather than waited for.
+  @Test func stopsXcodebuildAndExitsUnavailable() throws {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    process.arguments = ["20"]
+    try process.run()
+    let started = Date()
+    #expect(RunnerLauncher.stopAfterReadyTimeout(process) == RunnerExitCode.unavailable.rawValue)
+    #expect(!process.isRunning)
+    #expect(Date().timeIntervalSince(started) < 10)
+  }
+}

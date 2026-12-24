@@ -21,7 +21,7 @@ Paths are absolute, including the home directory (`/Users/<you>` is the user's h
 | --- | --- |
 | 0 | Ready |
 | 1 | The child `relay start` exited before ready (build failure, device not found, `Failed to initialize for UI testing`, and so on). The runner in `~/.relay/runner.json` already answers on the same port (it points to `relay stop`; use that runner instead, and stop it only if you started it). Another `relay start` on the same port is still booting or building (`another relay start ... is starting or running a runner on port ...`; wait for `relay status` to return 0 and use that runner). Interrupted while waiting |
-| 3 | Timed out (30 minutes until launch, then `--ready-timeout` + 15 seconds) |
+| 3 | Timed out (30 minutes until launch, then `--ready-timeout`, when the child stops xcodebuild itself; the wait gives up at `--ready-timeout` + 15 seconds) |
 
 On failure it stops the child (including an xcodebuild in progress, and a simulator relay booted is shut down), and prints the last 20 lines of the log, the cause, and the log's path (`(log: …)`) to stderr. If the end of the log isn't enough, read the whole file.
 

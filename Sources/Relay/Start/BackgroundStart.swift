@@ -25,6 +25,8 @@ enum BackgroundStart {
     var launched = false
     /// The device it was launched on, from the same line.
     var udid: String?
+    /// It gave up after `--ready-timeout` and is stopping its xcodebuild (`RunnerLauncher.stopAfterReadyTimeout`).
+    var readyTimedOut = false
   }
 
   /// Updates `progress` with one line of the log and returns the line to show while waiting, if any.
@@ -37,6 +39,9 @@ enum BackgroundStart {
     if line.hasPrefix("relay: launching runner on ") {
       progress.launched = true
       progress.udid = line.dropFirst("relay: launching runner on ".count).split(separator: " ").first.map(String.init)
+    }
+    if line.hasPrefix("relay: \(RunnerLauncher.readyTimeoutMessage)") {
+      progress.readyTimedOut = true
     }
     // The detached process cannot be stopped with Ctrl-C.
     guard line.hasPrefix("relay: "), !line.contains("press Ctrl-C") else { return nil }
@@ -77,11 +82,21 @@ enum BackgroundStart {
       + "use it as it is, stop it with relay stop --session \(session), or pick another session name"
   }
 
-  /// `conflict(session:with:ping:)` for the session of `options`, if it has one.
-  static func sessionConflict(_ options: StartOptions, home: URL = UserHome.url) -> String? {
-    guard let session = options.session,
-          let existing = try? RunnerInfo.read(from: RelaySession.infoURL(name: session, home: home)) else { return nil }
-    return conflict(session: session, with: existing, ping: RunnerPing.check(existing))
+  /// Why the `relay start` of `options` must not start, given the runner.json it would write: the session's
+  /// (`conflict(session:with:ping:)`), else `~/.relay/runner.json` (`conflict(with:port:ping:owner:)`). Every start
+  /// checks once it holds its locks, so a runner left by a killed `relay start` stops the foreground too. The
+  /// detached start of `--background` checks again after the waiting one, with the same locks: no other start can
+  /// have launched a runner on its port in between, so it stops only when the runner in runner.json answers
+  /// otherwise than it did a moment ago (a left runner on a device that is reachable again), and then rightly.
+  static func startConflict(_ options: StartOptions, home: URL = UserHome.url,
+                            ping: (RunnerInfo) -> RunnerPing = { RunnerPing.check($0) },
+                            owner: (RunnerInfo) -> Int32? = { RelayProcess.runningRelayStart($0) }) -> String? {
+    if let session = options.session {
+      guard let existing = try? RunnerInfo.read(from: RelaySession.infoURL(name: session, home: home)) else { return nil }
+      return conflict(session: session, with: existing, ping: ping(existing))
+    }
+    guard let existing = try? RunnerInfo.read(from: RunnerLocator.userURL(home: home)) else { return nil }
+    return conflict(with: existing, port: options.port, ping: ping(existing), owner: owner(existing))
   }
 
   static func run(_ options: StartOptions, home: URL = UserHome.url) -> Int32 {
@@ -96,13 +111,7 @@ enum BackgroundStart {
       return fail("\(error)", code: .failure)
     }
     let infoURL = options.session.map { RelaySession.infoURL(name: $0, home: home) } ?? RunnerLocator.userURL(home: home)
-    if options.session != nil {
-      if let conflict = sessionConflict(options, home: home) {
-        return fail(conflict, code: .failure)
-      }
-    } else if let existing = try? RunnerInfo.read(from: infoURL),
-              let conflict = conflict(with: existing, port: options.port, ping: RunnerPing.check(existing),
-                                      owner: RelayProcess.runningRelayStart(existing)) {
+    if let conflict = startConflict(options, home: home) {
       return fail(conflict, code: .failure)
     }
 
@@ -157,10 +166,8 @@ enum BackgroundStart {
         }
         if progress.readyURL != nil { continue }
         processes.terminateLeftovers()
-        return failed(
-          "relay start exited (\(describe(status))) before the runner was ready",
-          logURL: logURL, code: .failure
-        )
+        let failure = exitedBeforeReady(status: status, progress: progress, readyTimeout: options.readyTimeout)
+        return failed(failure.reason, logURL: logURL, code: failure.code)
       }
       if interrupted.isSet {
         stop(pid, processes: &processes)
@@ -171,7 +178,7 @@ enum BackgroundStart {
         stop(pid, processes: &processes)
         let what = launchedAt == nil
           ? "the runner was not launched within \(Int(launchTimeout))s (booting or building)"
-          : "the runner did not become ready within \(Int(options.readyTimeout))s of its launch"
+          : notReady(readyTimeout: options.readyTimeout)
         return failed("\(what); stopped relay start", logURL: logURL, code: .unavailable)
       }
       if Date().timeIntervalSince(lastTreeUpdate) >= 1 {
@@ -180,6 +187,20 @@ enum BackgroundStart {
       }
       Thread.sleep(forTimeInterval: 0.2)
     }
+  }
+
+  /// Why the detached `relay start` exited (`status`, from `waitpid`) before `ready:`, and the exit status for it.
+  /// One that gave up after `--ready-timeout` itself (exit status 3, having stopped its xcodebuild) timed out, as
+  /// when this process stops it at its own deadline, which is later by `readyGrace`.
+  static func exitedBeforeReady(status: Int32, progress: Progress, readyTimeout: TimeInterval) -> (reason: String, code: RunnerExitCode) {
+    if progress.readyTimedOut, status == RunnerExitCode.unavailable.rawValue << 8 {
+      return ("\(notReady(readyTimeout: readyTimeout)); relay start stopped xcodebuild and exited", .unavailable)
+    }
+    return ("relay start exited (\(describe(status))) before the runner was ready", .failure)
+  }
+
+  private static func notReady(readyTimeout: TimeInterval) -> String {
+    "the runner did not become ready within \(Int(readyTimeout))s of its launch"
   }
 
   private static func ready(url: String, pid: pid_t, udid: String?, logURL: URL, infoURL: URL) -> Int32 {

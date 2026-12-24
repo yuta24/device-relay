@@ -23,7 +23,7 @@ Main options of `relay start` (they can be combined with `--background`):
 | `--port 8100` | The port the runner listens on. Use different ones to run alongside another `relay start` on the same Mac (with a session, omitting it picks a free one in `8101`–`8199`) |
 | `--session <name>` | The session name (`$RELAY_SESSION` also works). See [Sessions](sessions.md#sessions) |
 | `--rebuild` | Rebuilds the runner even if a build exists (when the Runner sources, Xcode's SDK, or the bundle ID prefix change, it rebuilds without this) |
-| `--ready-timeout 180` | Seconds to wait until ready |
+| `--ready-timeout 180` | Seconds to wait until ready; then it stops xcodebuild and exits 3 |
 | `--team-id <TEAM_ID>` | The signing team for a physical device (normally detected automatically) |
 | `--project <path>` | Where the Runner project is (normally found from the location of the relay executable) |
 | `--verbose` | Shows xcodebuild's output as it is |

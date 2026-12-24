@@ -110,3 +110,56 @@ struct SessionConflictTests {
     }
   }
 }
+
+// The check every relay start makes once it holds its locks. UDIDs and names are dummies.
+
+struct StartConflictTests {
+  private let alive: (RunnerInfo) -> RunnerPing = { _ in .alive(busy: false, busyForMs: nil) }
+  private let noOwner: (RunnerInfo) -> Int32? = { _ in nil }
+
+  /// `relay start` killed with kill -9 leaves its runner and runner.json, and frees the port's lock.
+  @Test func aRunnerLeftOnThePortStopsAStartWithoutASession() throws {
+    let home = try temporaryDirectory()
+    let options = StartOptions(port: 8310, portGiven: true)
+    #expect(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner) == nil)
+
+    try RunnerInfo(url: "http://127.0.0.1:8310/", token: "t", udid: "SIM", name: "iPhone 17").write(to: RunnerLocator.userURL(home: home))
+    let message = try #require(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner))
+    #expect(message.contains("already running at http://127.0.0.1:8310/ (iPhone 17)"))
+    #expect(BackgroundStart.startConflict(options, home: home, ping: { _ in .unreachable("refused") }, owner: noOwner) == nil)
+    #expect(BackgroundStart.startConflict(StartOptions(port: 8311, portGiven: true), home: home, ping: alive, owner: noOwner) == nil)
+  }
+
+  @Test func aSessionChecksOnlyItsOwnRunnerJSON() throws {
+    let home = try temporaryDirectory()
+    try RunnerInfo(url: "http://127.0.0.1:8310/", token: "t", udid: "SIM").write(to: RunnerLocator.userURL(home: home))
+    let options = StartOptions(port: 8310, portGiven: true, session: "a")
+    #expect(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner) == nil)
+
+    try RunnerInfo(url: "http://127.0.0.1:8312/", token: "u", udid: "SIM-A", name: "iPhone A", session: "a")
+      .write(to: RelaySession.infoURL(name: "a", home: home))
+    let message = try #require(BackgroundStart.startConflict(options, home: home, ping: alive, owner: noOwner))
+    #expect(message.contains("session a already has a runner at http://127.0.0.1:8312/"))
+  }
+}
+
+struct BackgroundReadyTimeoutTests {
+  /// The detached relay start gives up at --ready-timeout, before the waiting one's deadline (+ readyGrace).
+  @Test func aDetachedStartThatTimedOutItselfIsATimeout() {
+    var progress = BackgroundStart.Progress()
+    _ = BackgroundStart.handle(line: "relay: launching runner on SIM (log: /x/runner.log)", progress: &progress)
+    let line = "relay: \(RunnerLauncher.readyTimeoutMessage)5s; addresses reported: []"
+    #expect(BackgroundStart.handle(line: line, progress: &progress) == line)
+    #expect(progress.readyTimedOut)
+
+    let timedOut = BackgroundStart.exitedBeforeReady(status: 3 << 8, progress: progress, readyTimeout: 5)
+    #expect(timedOut.code == .unavailable)
+    #expect(timedOut.reason.hasPrefix("the runner did not become ready within 5s of its launch"))
+    // Killed after the line, or exit status 3 without it, is an exit before ready.
+    #expect(BackgroundStart.exitedBeforeReady(status: 9, progress: progress, readyTimeout: 5).code == .failure)
+    #expect(BackgroundStart.exitedBeforeReady(status: 3 << 8, progress: BackgroundStart.Progress(), readyTimeout: 5).code == .failure)
+    let failed = BackgroundStart.exitedBeforeReady(status: 1 << 8, progress: BackgroundStart.Progress(), readyTimeout: 5)
+    #expect(failed.code == .failure)
+    #expect(failed.reason == "relay start exited (status 1) before the runner was ready")
+  }
+}
