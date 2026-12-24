@@ -290,3 +290,17 @@ struct RunnerInfoRemovalTests {
     #expect(!FileManager.default.fileExists(atPath: url.path))
   }
 }
+
+struct ReadyTimeoutTests {
+  /// runner.json is not written after --ready-timeout, so xcodebuild is stopped rather than waited for.
+  @Test func stopsXcodebuildAndExitsUnavailable() throws {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    process.arguments = ["20"]
+    try process.run()
+    let started = Date()
+    #expect(RunnerLauncher.stopAfterReadyTimeout(process) == RunnerExitCode.unavailable.rawValue)
+    #expect(!process.isRunning)
+    #expect(Date().timeIntervalSince(started) < 10)
+  }
+}

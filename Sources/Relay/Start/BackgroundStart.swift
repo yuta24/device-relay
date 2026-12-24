@@ -25,6 +25,8 @@ enum BackgroundStart {
     var launched = false
     /// The device it was launched on, from the same line.
     var udid: String?
+    /// It gave up after `--ready-timeout` and is stopping its xcodebuild (`RunnerLauncher.stopAfterReadyTimeout`).
+    var readyTimedOut = false
   }
 
   /// Updates `progress` with one line of the log and returns the line to show while waiting, if any.
@@ -37,6 +39,9 @@ enum BackgroundStart {
     if line.hasPrefix("relay: launching runner on ") {
       progress.launched = true
       progress.udid = line.dropFirst("relay: launching runner on ".count).split(separator: " ").first.map(String.init)
+    }
+    if line.hasPrefix("relay: \(RunnerLauncher.readyTimeoutMessage)") {
+      progress.readyTimedOut = true
     }
     // The detached process cannot be stopped with Ctrl-C.
     guard line.hasPrefix("relay: "), !line.contains("press Ctrl-C") else { return nil }
@@ -160,10 +165,8 @@ enum BackgroundStart {
         }
         if progress.readyURL != nil { continue }
         processes.terminateLeftovers()
-        return failed(
-          "relay start exited (\(describe(status))) before the runner was ready",
-          logURL: logURL, code: .failure
-        )
+        let failure = exitedBeforeReady(status: status, progress: progress, readyTimeout: options.readyTimeout)
+        return failed(failure.reason, logURL: logURL, code: failure.code)
       }
       if interrupted.isSet {
         stop(pid, processes: &processes)
@@ -174,7 +177,7 @@ enum BackgroundStart {
         stop(pid, processes: &processes)
         let what = launchedAt == nil
           ? "the runner was not launched within \(Int(launchTimeout))s (booting or building)"
-          : "the runner did not become ready within \(Int(options.readyTimeout))s of its launch"
+          : notReady(readyTimeout: options.readyTimeout)
         return failed("\(what); stopped relay start", logURL: logURL, code: .unavailable)
       }
       if Date().timeIntervalSince(lastTreeUpdate) >= 1 {
@@ -183,6 +186,20 @@ enum BackgroundStart {
       }
       Thread.sleep(forTimeInterval: 0.2)
     }
+  }
+
+  /// Why the detached `relay start` exited (`status`, from `waitpid`) before `ready:`, and the exit status for it.
+  /// One that gave up after `--ready-timeout` itself (exit status 3, having stopped its xcodebuild) timed out, as
+  /// when this process stops it at its own deadline, which is later by `readyGrace`.
+  static func exitedBeforeReady(status: Int32, progress: Progress, readyTimeout: TimeInterval) -> (reason: String, code: RunnerExitCode) {
+    if progress.readyTimedOut, status == RunnerExitCode.unavailable.rawValue << 8 {
+      return ("\(notReady(readyTimeout: readyTimeout)); relay start stopped xcodebuild and exited", .unavailable)
+    }
+    return ("relay start exited (\(describe(status))) before the runner was ready", .failure)
+  }
+
+  private static func notReady(readyTimeout: TimeInterval) -> String {
+    "the runner did not become ready within \(Int(readyTimeout))s of its launch"
   }
 
   private static func ready(url: String, pid: pid_t, udid: String?, logURL: URL, infoURL: URL) -> Int32 {

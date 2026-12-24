@@ -554,7 +554,7 @@ Wi-Fi 接続では、通信が数秒途切れるだけでも止まります。
 | `--rebuild` | `~/.relay/build/…/DerivedData-*` に既存の `.xctestrun` があっても再ビルドします。 |
 | `--verbose` | xcodebuild の出力をそのまま表示します。 |
 | `--allow-wifi` | 実機で CoreDevice トンネルに加えて Wi-Fi などのアドレスも探索します。トークンが同じネットワークに平文で流れるので、既定では無効です。 |
-| `--ready-timeout 180` | `/health` が応答するまで待つ秒数を指定します。 |
+| `--ready-timeout 180` | `/health` が応答するまで待つ秒数を指定します。過ぎると xcodebuild を止めて終了コード `3` で終わります。 |
 | `--background` | 端末から切り離して起動し、ready になったら終了します。 |
 
 端末の指定は、`--simulator`、`--os <version>` と合わせて「[端末の選択（relay devices）](#端末の選択relay-devices)」を参照してください。
@@ -574,6 +574,7 @@ Wi-Fi 接続では、通信が数秒途切れるだけでも止まります。
 
 xcodebuild の出力に `Failed to initialize for UI testing` やテストの失敗が出た場合は、`--ready-timeout 180` の時間を待ちません。
 エラー内容と対処のヒントを表示して、非ゼロで終了します。
+`--ready-timeout` の時間内に `/health` が応答しなければ、xcodebuild を止めて終了コード `3`（ランナーに届かない）で終わります。`runner.json` は書きません。
 
 `--background` の使い方は「[バックグラウンドで動かす](sessions.md#バックグラウンドで動かすrelay-start---background--status--stop)」にあります。
 

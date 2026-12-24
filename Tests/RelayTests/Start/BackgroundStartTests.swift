@@ -142,3 +142,24 @@ struct StartConflictTests {
     #expect(message.contains("session a already has a runner at http://127.0.0.1:8312/"))
   }
 }
+
+struct BackgroundReadyTimeoutTests {
+  /// The detached relay start gives up at --ready-timeout, before the waiting one's deadline (+ readyGrace).
+  @Test func aDetachedStartThatTimedOutItselfIsATimeout() {
+    var progress = BackgroundStart.Progress()
+    _ = BackgroundStart.handle(line: "relay: launching runner on SIM (log: /x/runner.log)", progress: &progress)
+    let line = "relay: \(RunnerLauncher.readyTimeoutMessage)5s; addresses reported: []"
+    #expect(BackgroundStart.handle(line: line, progress: &progress) == line)
+    #expect(progress.readyTimedOut)
+
+    let timedOut = BackgroundStart.exitedBeforeReady(status: 3 << 8, progress: progress, readyTimeout: 5)
+    #expect(timedOut.code == .unavailable)
+    #expect(timedOut.reason.hasPrefix("the runner did not become ready within 5s of its launch"))
+    // Killed after the line, or exit status 3 without it, is an exit before ready.
+    #expect(BackgroundStart.exitedBeforeReady(status: 9, progress: progress, readyTimeout: 5).code == .failure)
+    #expect(BackgroundStart.exitedBeforeReady(status: 3 << 8, progress: BackgroundStart.Progress(), readyTimeout: 5).code == .failure)
+    let failed = BackgroundStart.exitedBeforeReady(status: 1 << 8, progress: BackgroundStart.Progress(), readyTimeout: 5)
+    #expect(failed.code == .failure)
+    #expect(failed.reason == "relay start exited (status 1) before the runner was ready")
+  }
+}
