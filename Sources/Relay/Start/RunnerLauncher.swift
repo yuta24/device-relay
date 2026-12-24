@@ -491,9 +491,16 @@ final class RunnerLauncher: Sendable {
     StartCancellation.handOver()
   }
 
-  /// The home copy is removed only while it is ours: a later `relay start` may have replaced it.
   private func removeRunnerInfo(at infoURL: URL) {
-    RunnerInfo.remove(at: infoURL)
+    Self.removeRunnerInfo(at: infoURL, userInfoURL: userInfoURL, token: token)
+  }
+
+  /// Removes runner.json and the home copy only while they hold `token`: without a session both are
+  /// `~/.relay/runner.json`, which a later `relay start` on another port may have replaced. A session's file
+  /// is written only by the `relay start` holding the session's lock, so there the check only keeps a start
+  /// that failed before ready from removing what a killed start of the session left (`relay stop` cleans it up).
+  static func removeRunnerInfo(at infoURL: URL, userInfoURL: URL?, token: String) {
+    RunnerInfo.remove(at: infoURL, ifTokenIs: token)
     if let userInfoURL {
       RunnerInfo.remove(at: userInfoURL, ifTokenIs: token)
     }

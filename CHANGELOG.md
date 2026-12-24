@@ -2,6 +2,12 @@
 
 以前の版から更新するときに、スクリプトや設定を直す必要がある変更を書きます。すべての変更の一覧は GitHub の [Releases](https://github.com/yuta24/device-relay/releases) にあります。全体の入口は [README](README.ja.md) です。
 
+## 未リリース
+
+### runner.json を消すのは自分のものだけ
+
+`relay start` は、終わるときに自分のトークンが書かれた runner.json だけを消すようになりました。これまでは、セッションなしでポートを変えて 2 つ起動すると、先に起動したものが終わるとき（ready の前に失敗したときも）、後から起動したものが書いた `~/.relay/runner.json` を消していました。そのあとは `relay ping` などが後のランナーに届かず、終了コード `3` になっていました。
+
 ## 0.12.0
 
 ### Apple TV シミュレータ
