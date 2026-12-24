@@ -85,8 +85,9 @@ enum BackgroundStart {
   /// Why the `relay start` of `options` must not start, given the runner.json it would write: the session's
   /// (`conflict(session:with:ping:)`), else `~/.relay/runner.json` (`conflict(with:port:ping:owner:)`). Every start
   /// checks once it holds its locks, so a runner left by a killed `relay start` stops the foreground too. The
-  /// detached start of `--background` checks again after the waiting one: it holds the same locks, so nothing
-  /// but itself can have launched a runner on its port since, and it sees what the first check saw.
+  /// detached start of `--background` checks again after the waiting one, with the same locks: no other start can
+  /// have launched a runner on its port in between, so it stops only when the runner in runner.json answers
+  /// otherwise than it did a moment ago (a left runner on a device that is reachable again), and then rightly.
   static func startConflict(_ options: StartOptions, home: URL = UserHome.url,
                             ping: (RunnerInfo) -> RunnerPing = { RunnerPing.check($0) },
                             owner: (RunnerInfo) -> Int32? = { RelayProcess.runningRelayStart($0) }) -> String? {

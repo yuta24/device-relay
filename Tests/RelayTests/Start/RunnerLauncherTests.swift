@@ -261,7 +261,6 @@ struct StartLogTests {
   }
 }
 
-
 // What a relay start that ends removes. Tokens and UDIDs are dummies.
 
 struct RunnerInfoRemovalTests {
