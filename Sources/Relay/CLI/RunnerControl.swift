@@ -319,8 +319,7 @@ enum RunnerControl {
     if let touch = resolved.baseOperation.touch, touch.settle != nil, !RunnerStability.acceptsSettleAnswer(response.body) {
       // A runner from before `settle` ignored it and already sent the touch.
       return fail(.runnerBadResponse, "the runner's /\(resolved.commandName) answer has no valid settle; it predates "
-        + "--settle and already sent the touch (relay start --rebuild builds a current one)",
-                  exit: .runnerError, to: failureOutput)
+        + "--settle and already sent the touch (relay start --rebuild builds a current one)", exit: .runnerError, to: failureOutput)
     }
     if case .button(_, let count, let duration) = resolved, count != nil || duration != nil,
        !buttonAnswerAcknowledges(response.body, count: count, duration: duration) {
