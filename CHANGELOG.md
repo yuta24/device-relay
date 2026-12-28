@@ -2,11 +2,11 @@
 
 以前の版から更新するときに、スクリプトや設定を直す必要がある変更を書きます。すべての変更の一覧は GitHub の [Releases](https://github.com/yuta24/device-relay/releases) にあります。全体の入口は [README](README.ja.md) です。
 
-## 未リリース
+## 0.13.0
 
 ### ドラッグ
 
-`relay drag --from-id card --to-id bin`（`POST /drag`）で、長押ししてから移動し、終点で静止して離せます。既存のランナーが 404 を返したら `relay start --rebuild` で更新してください。
+`relay drag --from-id card --to-id bin`（`POST /drag`）で、長押ししてから移動し、終点で静止して離せます。古いランナーでは `runner_bad_response`（終了コード 8。HTTP では 404）になるので、`relay stop` してから `relay start --rebuild` で起動し直してください。
 
 ### タップ・長押しの後の変化と静止の確認（--settle）
 
@@ -25,6 +25,12 @@
 ### フォアグラウンドの時間切れ
 
 フォアグラウンドの `relay start` は、ランナーの起動から `--ready-timeout` の秒数のうちに `/health` が応答しなければ、xcodebuild を止めて終了コード `3`（ランナーに届かない）で終わります。これまではメッセージを出したあと、xcodebuild が自分で終わるまで待ち続けていました。この時点では runner.json を書いていないので、待ってもランナーは使えません。終わるのを待って時間切れを判断していたスクリプトは、終了コード `3` を見るようにしてください。`--background` の終了コードと案内は変わりません。
+
+### 更新の後にすること
+
+- `relay` の実行ファイルだけをコピーし、`~/.relay/runner` のランナーを使っている場合は、先に `relay runner install` をやり直してください。やり直さないと、古いランナーとスキルのままになります。
+- ランナーは、次の `relay start` で自動でビルドし直します。すでに動いているランナーは `relay stop` してから起動し直してください。
+- エージェントのスキルを入れている場合は、`relay skill install`（または `--global`）で入れ直してください。`relay drag` と、`tap`・`press` の `--settle` の説明が加わります。
 
 ## 0.12.0
 
