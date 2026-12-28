@@ -60,7 +60,7 @@ Use `screenshot`, `source`, `foreground`, `find --onscreen`, `wait --stable`, `l
 - Coordinates: points from the top left (`relay tap x y`; `relay swipe x1 y1 x2 y2` to scroll).
 - Double-tap: `tap --count 2`, not two taps. Zoom: `pinch`. Sliders, pickers: `adjust`, not `swipe`.
 - Text: tap the field, `relay type "text"` (`--key return` submits); to replace text, `relay type --clear "text"`, not repeated `delete`; `relay key return|delete|space`.
-- Wait with `relay find <selector> --timeout <s>` (≤ 10 s, repeat for longer) or `tap --timeout`; for it to go, `find <selector> --gone --timeout <s> --require`; for motion to end, `relay wait --stable` ([waiting](references/waiting-for-the-screen.md)). Never `sleep`.
+- Wait with `relay find <selector> --timeout <s>` (≤ 10 s, repeat for longer) or `tap --timeout`; for it to go, `find <selector> --gone --timeout <s> --require`; for motion to end, `relay wait --stable`; to see if a tap or press changed and settled the screen without reading a screenshot, `tap --settle` / `press --settle` ([waiting](references/waiting-for-the-screen.md)). Never `sleep`.
 - Off the screen: `relay tap <selector> --scroll down` ([scrolling](references/scrolling.md)).
 - After the screen changes, observe again: don't reuse selectors, indexes, or coordinates.
 - One command at a time; overlapping ones get busy (5).

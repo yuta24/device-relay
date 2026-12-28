@@ -216,8 +216,12 @@ final class RelayRunnerUITests: XCTestCase {
     if request.path == "/press" {
       _ = try body.positiveDouble("duration", default: 1)
       guard body.object["taps"] == nil else { throw RunnerError.invalidField("taps: not supported by /press") }
+      _ = try body.settleOptions()
     }
-    if request.path == "/tap" { _ = try body.taps() }
+    if request.path == "/tap" {
+      _ = try body.taps()
+      _ = try body.settleOptions()
+    }
     if request.path == "/adjust" { _ = try body.adjustTarget() }
     if body.optionalString("mode") == "xcui" {
       throw RunnerError.invalidField("scroll: requires private gestures, not mode xcui")
@@ -1059,29 +1063,65 @@ final class RelayRunnerUITests: XCTestCase {
   /// `/tap` (duration nil) and `/press` at `x`/`y`, or at the element that `element` selects. A `/tap` of more than
   /// one tap answers with `taps`, so a client can tell it from a runner that predates `taps` and tapped once.
   private func touch(_ body: RunnerJSON, duration: TimeInterval?, taps: Int) throws -> RunnerHTTPResponse {
-    let tapsAnswer: [String: Any] = taps > 1 ? ["taps": taps] : [:]
-    guard let element = body.object["element"] else {
-      let x = try body.double("x"), y = try body.double("y")
+    let settle = try body.settleOptions()
+    let x: Double, y: Double, mode: TouchMode, isElement: Bool
+    var answer: [String: Any] = ["ok": true]
+    if let element = body.object["element"] {
+      guard body.object["x"] == nil, body.object["y"] == nil else {
+        throw RunnerError.invalidField("element: pass either x and y or element, not both")
+      }
+      let selector = try body.elementSelector(element)
+      let timeout = try body.elementTimeout()
+      mode = try touchMode(body)
+      let bundleID = body.optionalString("bundleId") ?? foregroundApplication().bundleID
+      let target = try touchTarget(selector: selector, bundleID: bundleID, timeout: timeout)
+      x = Double(target.point.x)
+      y = Double(target.point.y)
+      answer["bundleId"] = bundleID
+      answer["element"] = target.match.json
+      answer["point"] = RunnerElementTree.json(target.point)
+      isElement = true
+    } else {
+      x = try body.double("x")
+      y = try body.double("y")
       try requireOnScreen([("x, y", x, y)])
-      let mode = try touch(x: x, y: y, duration: duration, taps: taps, mode: touchMode(body))
-      return .json(["ok": true, "mode": mode.rawValue].merging(tapsAnswer) { $1 })
+      mode = try touchMode(body)
+      isElement = false
     }
-    guard body.object["x"] == nil, body.object["y"] == nil else {
-      throw RunnerError.invalidField("element: pass either x and y or element, not both")
+    if taps > 1 { answer["taps"] = taps }
+    let before: (sample: RunnerStability.Sample, screen: CGSize, capture: XCUIScreen)?
+    if settle != nil {
+      do {
+        let display = try screenshotDisplay()
+        let sample = try captureVisualSample(from: display.xcuiScreen)
+        let points = Self.displayedPoints(portrait: display.size, landscape: sample.width > sample.height)
+        before = (sample, points, display.xcuiScreen)
+      } catch let error as RunnerError {
+        throw error.notingNothingSent()
+      } catch {
+        throw RunnerError.internalError("\(error); nothing was sent")
+      }
+    } else {
+      before = nil
     }
-    let selector = try body.elementSelector(element)
-    let timeout = try body.elementTimeout()
-    let mode = try touchMode(body)
-    let bundleID = body.optionalString("bundleId") ?? foregroundApplication().bundleID
-    let target = try touchTarget(selector: selector, bundleID: bundleID, timeout: timeout)
-    let x = Double(target.point.x), y = Double(target.point.y)
-    return annotated([
-      "ok": true,
-      "mode": try touch(x: x, y: y, duration: duration, taps: taps, mode: mode).rawValue,
-      "bundleId": bundleID,
-      "element": target.match.json,
-      "point": RunnerElementTree.json(target.point)
-    ].merging(tapsAnswer) { $1 })
+    answer["mode"] = try touch(x: x, y: y, duration: duration, taps: taps, mode: mode).rawValue
+    if let settle, let before, capturedIssues?.isEmpty != false {
+      let (outcome, issues) = capturingIssues {
+        RunnerStability.settle(settle, before: before.sample, screen: before.screen, pause: Self.pauseRunLoop) {
+          try self.captureVisualSample(from: before.capture)
+        }
+      }
+      var finalOutcome = outcome
+      if !issues.isEmpty { finalOutcome.recordError(issues.joined(separator: "; ")) }
+      answer["settle"] = finalOutcome.json
+    }
+    return isElement ? annotated(answer) : .json(answer)
+  }
+
+  private func captureVisualSample(from screen: XCUIScreen) throws -> RunnerStability.Sample {
+    let (image, issues) = capturingIssues { screen.screenshot().image }
+    if !issues.isEmpty { throw RunnerError.actionFailed(issues.joined(separator: "; ")) }
+    return try Self.visualSample(image)
   }
 
   /// Resolve and verify once, with the same wait/coverage/window policy for tap, press and pinch.
@@ -1408,10 +1448,7 @@ final class RelayRunnerUITests: XCTestCase {
     }
     let bundleID = body.optionalString("bundleId")
     var captureScreen: XCUIScreen?
-    let result = try RunnerStability.wait(options, pause: { seconds in
-      let next = Date(timeIntervalSinceNow: seconds)
-      while Date() < next { _ = RunLoop.current.run(mode: .default, before: next) }
-    }, sample: { () throws -> VisualSample in
+    let result = try RunnerStability.wait(options, pause: Self.pauseRunLoop, sample: { () throws -> RunnerStability.Sample in
       if let bundleID {
         let foreground = self.foregroundApplication()
         if foreground.bundleID != bundleID {
@@ -1428,13 +1465,10 @@ final class RelayRunnerUITests: XCTestCase {
     return .json(result.json)
   }
 
-  private struct VisualSample {
-    var width: Int
-    var height: Int
-    var pixels: [UInt8]
-  }
-
-  private static func visualSample(_ image: UIImage) throws -> VisualSample {
+  private static func visualSample(_ image: UIImage) throws -> RunnerStability.Sample {
+    guard image.size.width > 0, image.size.height > 0 else {
+      throw RunnerError.internalError("empty screen image")
+    }
     let factor = CGFloat(RunnerStability.imageEdge) / max(image.size.width, image.size.height)
     let width = max(1, Int((image.size.width * factor).rounded()))
     let height = max(1, Int((image.size.height * factor).rounded()))
@@ -1450,7 +1484,7 @@ final class RelayRunnerUITests: XCTestCase {
       return true
     }
     guard drawn else { throw RunnerError.internalError("cannot read screen pixels") }
-    return VisualSample(width: width, height: height, pixels: pixels)
+    return RunnerStability.Sample(width: width, height: height, pixels: pixels)
   }
 
   /// Snapshots `bundleID` until `attempt` returns a value, every `pollInterval` for up to `timeout`
@@ -1758,9 +1792,7 @@ final class RelayRunnerUITests: XCTestCase {
     let size = RunnerRequestValues.screenshotSize(pixels: pixels, screenScale: screen.scale, maxSize: maxSize, scale: scale)
     let renderer = image.imageOrientation == .up && size == pixels ? nil : Self.renderer(size: size)
     let draw: (UIGraphicsImageRendererContext) -> Void = { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-    let points = pixels.width > pixels.height
-      ? CGSize(width: screen.size.height, height: screen.size.width)
-      : screen.size
+    let points = Self.displayedPoints(portrait: screen.size, landscape: pixels.width > pixels.height)
     var headers = RunnerRequestValues.screenshotHeaders(image: size, screen: points)
     if let display = screen.display {
       headers[RunnerRequestValues.ScreenshotHeader.display] = String(display.id)
@@ -2198,6 +2230,16 @@ final class RelayRunnerUITests: XCTestCase {
     CGSize(width: min(size.width, size.height), height: max(size.width, size.height))
   }
 
+  private static func displayedPoints(portrait size: CGSize, landscape: Bool) -> CGSize {
+    let upright = portrait(size)
+    return landscape ? CGSize(width: upright.height, height: upright.width) : upright
+  }
+
+  private static func pauseRunLoop(_ seconds: TimeInterval) {
+    let next = Date(timeIntervalSinceNow: seconds)
+    while Date() < next { _ = RunLoop.current.run(mode: .default, before: next) }
+  }
+
   /// Runs `body` and takes the XCUI issues it records out of the command's, returning their messages.
   private func capturingIssues<T>(_ body: () -> T) -> (T, [String]) {
     let issueCount = capturedIssues?.count ?? 0
@@ -2433,6 +2475,12 @@ struct RunnerJSON {
       throw RunnerError.invalidField("taps: expected 1 or \(RunnerRequestValues.maxTaps)")
     }
     return taps
+  }
+
+  /// The optional `settle` of `/tap` and `/press`; see `RunnerStability.settleOptions(json:)`.
+  func settleOptions() throws -> RunnerStability.Options? {
+    guard let value = object["settle"] else { return nil }
+    return try RunnerStability.settleOptions(json: value)
   }
 
   /// The optional `timeout` (seconds) to wait for an element; see `RunnerElementLookup.timeout(_:)`.

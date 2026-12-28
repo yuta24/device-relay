@@ -224,4 +224,17 @@ enum RunnerError: Error, CustomStringConvertible {
     default: return code.body(description)
     }
   }
+
+  /// Appends "; nothing was sent" to errors thrown before sending input, preserving `code` and `status`.
+  func notingNothingSent() -> RunnerError {
+    func annotate(_ message: String) -> String {
+      message.contains("nothing was sent") ? message : "\(message); nothing was sent"
+    }
+    switch self {
+    case .displayUnknown(let message): return .displayUnknown(annotate(message))
+    case .actionFailed(let message): return .actionFailed(annotate(message))
+    case .internalError(let message): return .internalError(annotate(message))
+    default: return self
+    }
+  }
 }

@@ -170,8 +170,10 @@ enum RunnerOperation: Equatable {
       return base.waitTime - base.selectorTimeout + options.timeout + RunnerScrolling.lastGestureWait
     case .waitStable(let options, _): return options.timeout + RunnerStability.captureAllowance
     case .find(_, _, let timeout, _, _): return timeout ?? 0
-    case .tap(let touch): return (touch.timeout ?? 0) + Double((touch.taps ?? 1) - 1) * RunnerRequestValues.tapPeriod
-    case .press(let touch): return (touch.timeout ?? 0) + (touch.duration ?? 1)
+    case .tap(let touch):
+      return (touch.timeout ?? 0) + Double((touch.taps ?? 1) - 1) * RunnerRequestValues.tapPeriod + touch.settleWaitTime
+    case .press(let touch):
+      return (touch.timeout ?? 0) + (touch.duration ?? 1) + touch.settleWaitTime
     case .pinch(let touch, let options):
       // Private completion grace is 10 s: the 30 s base leaves 20 s after it.
       return (touch.timeout ?? 0) + (touch.mode == "private"
@@ -200,6 +202,13 @@ enum RunnerOperation: Equatable {
   var baseOperation: RunnerOperation {
     if case .scrolling(let base, _) = self { return base.baseOperation }
     return self
+  }
+
+  var touch: RunnerTouch? {
+    switch self {
+    case .tap(let touch), .press(let touch): return touch
+    default: return nil
+    }
   }
 
   var scrollOptions: RunnerScrolling.Options? {
@@ -256,6 +265,12 @@ struct RunnerTouch: Equatable {
   /// Element targets only: seconds to wait for the element, and the app to look in.
   var timeout: TimeInterval?
   var bundleID: String?
+  /// Observe visual change and settling after `/tap` or `/press` (`--settle`).
+  var settle: RunnerStability.Options?
+
+  var settleWaitTime: TimeInterval {
+    settle.map { $0.timeout + RunnerStability.captureAllowance } ?? 0
+  }
 
   var json: [String: Any] {
     var body: [String: Any]
@@ -268,6 +283,7 @@ struct RunnerTouch: Equatable {
     body["mode"] = mode
     body["timeout"] = timeout
     body["bundleId"] = bundleID
+    body["settle"] = settle?.settleJSON
     return body
   }
 }

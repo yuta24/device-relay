@@ -273,6 +273,16 @@ struct ScenarioFindCheckTests {
       .runner(.tap(RunnerTouch(target: .element(RunnerElementSelector(label: "Play", visibility: .hittable))))),
       .runner(.find(RunnerElementSelector(label: "Play", visibility: .onscreen), limit: nil, timeout: nil, bundleID: nil, gone: true))
     ])
+    let settleSteps = try Scenario.parse(Scenario.lines(of: "tap --id save --settle\npress --id row3 --settle --settle-for 0.3"))
+    #expect(settleSteps.map(\.action) == [
+      .runner(.tap(RunnerTouch(target: .element(RunnerElementSelector(identifier: "save")),
+                               settle: RunnerStability.Options(duration: 0.5, timeout: 3)))),
+      .runner(.press(RunnerTouch(target: .element(RunnerElementSelector(identifier: "row3")),
+                                 settle: RunnerStability.Options(duration: 0.3, timeout: 3))))
+    ])
+    #expect(throws: ScenarioLineErrors.self) {
+      try Scenario.parse(Scenario.lines(of: "tap --id save --settle-for 0.3"))
+    }
     // Patterns go through the same parser, so a bad one is a line error before anything runs.
     #expect(try Scenario.parse(Scenario.lines(of: #"tap --label-match '^Remaining \d+:\d{2}$' --hittable"# + "\n"
         + "find --label-match \"(?i)^toast\" --gone --timeout 3")).map(\.action) == [

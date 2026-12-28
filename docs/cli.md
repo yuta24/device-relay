@@ -74,9 +74,11 @@ relay find --id home.title --timeout 5 --require   # 現れるまで待ち、現
 relay find --id spinner --gone --timeout 5 --require   # 消えるまで待ち、消えなければ終了コード 6
 relay wait --stable --require                   # 画面の描画が落ち着くまで待つ
 relay tap --id relay.input                     # POST /tap {"element":{"identifier":"relay.input"}}
+relay tap --id save --settle                   # タップ前後の変化と静止（既定 0.5 秒、打ち切り 3 秒）を返す
 relay tap 200 120 --mode xcui                  # POST /tap {"x":200,"y":120,"mode":"xcui"}
 relay tap --id map --count 2                   # POST /tap {"element":{"identifier":"map"},"taps":2}（ダブルタップ）
 relay press --label General --type button --duration 1.0
+relay press --id row3 --settle --settle-for 0.3   # 長押しのあと 0.3 秒の静止を待つ
 relay pinch 201 500 --scale 2 --radius 50       # 2本指の拡大
 relay pinch --id canvas --scale 0.5             # 要素の画面内frameの中心
 relay pinch --id canvas --scale 2 --mode xcui   # 公開XCUI、radius/durationは指定不可
@@ -119,7 +121,7 @@ relay crashes                                  # 直近 24 時間のクラッシ
 | `source` | `GET /source` | `--format json\|text\|compact`、`--filter interactive`、`--max-depth <n>`、`--bundle-id <id>` |
 | `find` | `POST /find` | セレクタ（正規表現の `--label-match`・`--value-match` も可）、`--onscreen` か `--hittable`、`--has-focus`（tvOS のフォーカスがある要素だけ。単独でも可）、`--limit <n>`、`--timeout <s>`、`--gone`、`--require`、`--bundle-id <id>` |
 | `wait` | `POST /wait` | `--stable`、`--for <秒>`、`--timeout <秒>`、`--require`、`--bundle-id <id>`（「[画面が落ち着くまで待つ](screen.md#画面が落ち着くまで待つ)」） |
-| `tap` / `press` | `POST /tap` / `/press` | `<x> <y>` かセレクタ（`--onscreen`・`--hittable` も可）、`--mode private\|xcui`、`--timeout`・`--bundle-id`（セレクタのみ）、`--count 2`（tap のみ。ダブルタップ）、`--duration`（press のみ） |
+| `tap` / `press` | `POST /tap` / `/press` | `<x> <y>` かセレクタ（`--onscreen`・`--hittable` も可）、`--mode private\|xcui`、`--timeout`・`--bundle-id`（セレクタのみ）、`--count 2`（tap のみ。ダブルタップ）、`--duration`（press のみ）、`--settle`、`--settle-for <秒>` |
 | `pinch` | `POST /pinch` | `<x> <y>` かセレクタ、必須 `--scale`、`--radius`、`--duration`、`--mode`、要素のみ `--timeout`・`--bundle-id`（[詳細](http-api.md#ピンチpinch)） |
 | `swipe` | `POST /swipe` | `<x1> <y1> <x2> <y2>`、`--duration`、`--hold`、`--mode` |
 | `adjust` | `POST /adjust` | セレクタ（`--onscreen`・`--hittable` も可）、`--position <0-1>`（スライダー）か `--picker-value <値>`（ピッカーのホイール）、`--timeout <s>`、`--bundle-id <id>` |
@@ -231,6 +233,8 @@ relay: image 471x1024 px, screen 402x874 pt, 1.172 px/pt (tap in points: px / 1.
 `relay tap --count 2` は、同じ点をダブルタップします（`1` か `2`。それ以外は終了コード 2）。`relay tap` を 2 回続けて送る代わりにはなりません。
 2 回の間隔が往復の時間で決まり、ダブルタップと認識されないことがあるためです（「[ダブルタップ（taps）](http-api.md#エンドポイント)」）。
 `relay run` の手順にも書けます（`tap --id map --count 2`）。`press` は `--count` を受け付けません。
+
+`relay tap --settle` と `relay press --settle` は、タッチの前後で画面の変化と静止を確かめ（静止区間 `--settle-for` は 0.1–5 秒・既定 0.5 秒、打ち切り 3 秒）、応答に `settle` を付けます。`--settle` なしの `--settle-for` は終了コード 2 で、`relay run` の手順でも使えます。応答の形・限界・古いランナーの扱いは「[画面の変化と静止を待つ（settle）](http-api.md#画面の変化と静止を待つsettle)」を参照してください。
 
 `relay adjust` は、スライダーを `--position`（0〜1）に、ピッカーのホイールを `--picker-value` に合わせ、設定した後の値を出します。
 日付のピッカーは、列ごとのホイールを `--type pickerWheel --value <今の値>` か `--index <n>` で選びます。
@@ -462,8 +466,8 @@ Apple TV シミュレータ（tvOS 27.2）と Apple TV 4K の実機でも、同�
 | 操作 | 30 秒に足す時間 |
 | --- | --- |
 | `wait --stable` | `--timeout` と、表示・画像の取得の猶予 180 秒 |
-| `find` / `tap` | `--timeout` の時間（`tap --count 2` は、さらに 0.15 秒） |
-| `press` | `--timeout` と `--duration` の時間（`--duration` の既定は 1 秒） |
+| `find` / `tap` | `--timeout` の時間（`tap --count 2` はさらに 0.15 秒、`tap --settle` はさらに打ち切り 3 秒と画像取得の猶予 180 秒） |
+| `press` | `--timeout` と `--duration` の時間（`--duration` の既定は 1 秒。`--settle` はさらに打ち切り 3 秒と画像取得の猶予 180 秒） |
 | `swipe` | `--duration` と `--hold` の時間 |
 | `adjust` | `--timeout` の時間と 140.25 秒（XCUI の前後のアイドル待ち 120 秒と、ランナーが補正をやめて答えるまでの 20.25 秒） |
 | `launch` / `terminate` | 120 秒 |

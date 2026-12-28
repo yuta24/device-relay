@@ -9,8 +9,8 @@ extension Arguments {
     "screenshot": ["--output", "--format", "--quality", "--max-size", "--scale"],
     "source": ["--format", "--max-depth", "--filter", "--bundle-id"],
     "find": selectorOptions.union(["--limit", "--timeout", "--bundle-id"]),
-    "tap": selectorOptions.union(["--count", "--mode", "--timeout", "--bundle-id"]),
-    "press": selectorOptions.union(["--duration", "--mode", "--timeout", "--bundle-id"]),
+    "tap": selectorOptions.union(["--count", "--mode", "--timeout", "--bundle-id", "--settle-for"]),
+    "press": selectorOptions.union(["--duration", "--mode", "--timeout", "--bundle-id", "--settle-for"]),
     "swipe": ["--duration", "--hold", "--mode"],
     "pinch": selectorOptions.subtracting(["--scroll", "--max-swipes", "--in"])
       .union(["--scale", "--radius", "--duration", "--mode", "--timeout", "--bundle-id"]),
@@ -31,8 +31,8 @@ extension Arguments {
     "type": ["--stdin", "--clear"],
     "find": selectorFlags.union(["--require", "--gone", "--has-focus"]),
     "focus": ["--onscreen", "--select"],
-    "tap": selectorFlags,
-    "press": selectorFlags,
+    "tap": selectorFlags.union(["--settle"]),
+    "press": selectorFlags.union(["--settle"]),
     "pinch": selectorFlags,
     "adjust": selectorFlags
   ]
@@ -98,6 +98,7 @@ extension Arguments {
     parser.clear = givenFlags.contains("--clear")
     parser.hasFocus = givenFlags.contains("--has-focus")
     parser.select = givenFlags.contains("--select")
+    parser.settle = givenFlags.contains("--settle")
     var operation = try parser.operation()
     if let direction = try parser.string("--scroll") {
       guard let selector = operation.selector else { throw ArgumentError(description: "--scroll needs an element selector") }
@@ -297,7 +298,7 @@ extension Arguments {
       """
     ),
     "tap": (
-      "relay tap (<x> <y> | <selector>) [--count 2] [--mode private|xcui] [--timeout <s>]\n      [--bundle-id <id>] [--onscreen | --hittable]",
+      "relay tap (<x> <y> | <selector>) [--count 2] [--mode private|xcui] [--timeout <s>]\n      [--bundle-id <id>] [--onscreen | --hittable] [--settle [--settle-for 0.5]]",
       """
       Taps a point (points in the displayed orientation) or the center of the element the selector picks.
       --count 2 double-taps (zooms a map or a photo, selects a word): both taps go as one gesture, which
@@ -306,11 +307,15 @@ extension Arguments {
       <= x < width, 0 <= y < height as relay health reports it) is rejected with exit 7; nothing is sent.
       --mode xcui (public XCUI, which waits for the app to be idle before and after) is slower than the
       default private path: about 1-2 seconds a tap when measured. relay health shows the default path.
+      --settle compares the screen before and after until unchanged for --settle-for (0.1-5 s;
+      default 0.5, timeout 3 s), adding settle:{changed,stable,waitedMs,changedArea} (exit 0 even
+      if false). A change does not prove the touch arrived, nor no change that it missed. Capture
+      failure before touch sends nothing; after touch, ok stays true with error (old runner: exit 8).
       """
     ),
     "press": (
-      "relay press (<x> <y> | <selector>) [--duration 1.0] [--mode private|xcui] [--timeout <s>]\n      [--bundle-id <id>] [--onscreen | --hittable]",
-      "Long-presses like tap does, for --duration seconds."
+      "relay press (<x> <y> | <selector>) [--duration 1.0] [--mode private|xcui] [--timeout <s>]\n      [--bundle-id <id>] [--onscreen | --hittable] [--settle [--settle-for 0.5]]",
+      "Long-presses like tap does, for --duration seconds. Supports --settle [--settle-for 0.5] like tap."
     ),
     "pinch": (
       "relay pinch (<x> <y> | <selector>) --scale <0.1-10, not 1> [--radius <pt>]\n      [--duration 0.6] [--mode private|xcui] [--timeout <s>] [--bundle-id <id>]",
@@ -738,8 +743,8 @@ extension Arguments {
     directory is not read: pass it with --runner. A session name is up to 64 letters, digits, '.',
     '_', and '-', starting with a letter or digit.
   relay waits 30 seconds for the answer, plus what the command itself may wait: --timeout (find, tap,
-    press, adjust, wait), 180 s (wait: capture allowance), --duration and --hold (press, swipe),
-    \(Int(RunnerAdjusting.longestAnswer)) s (adjust), 120 s (launch, open,
+    press, adjust, wait), 180 s (wait: capture allowance), 3 s + 180 s (tap/press --settle),
+    --duration and --hold (press, swipe), \(Int(RunnerAdjusting.longestAnswer)) s (adjust), 120 s (launch, open,
     terminate: 150 s in all), 0.1 s a character and 1 s a key (type, key), \(Int(RunnerTyping.clearGiveUp)) s more for type
     --clear. Past that it fails with runner_timeout (exit 3), but the runner keeps at the command and
     stays busy (exit 5 for others) until it ends: wait until relay ping shows "busy":false.
@@ -789,6 +794,8 @@ private struct RunnerArgumentValues {
   var hasFocus = false
   /// `relay focus --select`.
   var select = false
+  /// `relay tap --settle` / `relay press --settle`.
+  var settle = false
 
   func operation() throws -> RunnerOperation {
     switch command {
@@ -1093,6 +1100,15 @@ private struct RunnerArgumentValues {
     default:
       throw ArgumentError(description: "\(command) takes <x> <y> or an element selector, not both")
     }
-    return RunnerTouch(target: target, duration: duration, mode: try mode(), timeout: try timeout(), bundleID: try string("--bundle-id"))
+    let settleFor = try number("--settle-for", "seconds in 0.1...5") { RunnerStability.durationRange.contains($0) }
+    guard settle || settleFor == nil else {
+      throw ArgumentError(description: "--settle-for requires --settle")
+    }
+    let settleOptions = settle
+      ? RunnerStability.Options(duration: settleFor ?? RunnerStability.defaultDuration,
+                                timeout: RunnerStability.defaultSettleTimeout)
+      : nil
+    return RunnerTouch(target: target, duration: duration, mode: try mode(), timeout: try timeout(),
+                       bundleID: try string("--bundle-id"), settle: settleOptions)
   }
 }
