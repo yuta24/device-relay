@@ -17,6 +17,7 @@ enum RunnerOperation: Equatable {
   case tap(RunnerTouch)
   case press(RunnerTouch)
   case pinch(RunnerTouch, RunnerPinch.Options)
+  case drag(RunnerDrag)
   case swipe(from: RunnerPoint, to: RunnerPoint, duration: TimeInterval?, hold: TimeInterval?, mode: String?)
   /// Sets a slider or a picker wheel (`relay adjust`).
   case adjust(RunnerElementSelector, RunnerAdjusting.Target, timeout: TimeInterval?, bundleID: String?)
@@ -49,6 +50,7 @@ enum RunnerOperation: Equatable {
     case .tap: return "tap"
     case .press: return "press"
     case .pinch: return "pinch"
+    case .drag: return "drag"
     case .swipe: return "swipe"
     case .adjust: return "adjust"
     case .type: return "type"
@@ -117,6 +119,7 @@ enum RunnerOperation: Equatable {
       body["radius"] = options.radius
       body["duration"] = options.duration
       return .post("/pinch", body)
+    case .drag(let drag): return .post("/drag", drag.json)
     case .swipe(let from, let to, let duration, let hold, let mode):
       var body: [String: Any] = ["from": from.json, "to": to.json]
       body["duration"] = duration
@@ -178,6 +181,9 @@ enum RunnerOperation: Equatable {
       // Private completion grace is 10 s: the 30 s base leaves 20 s after it.
       return (touch.timeout ?? 0) + (touch.mode == "private"
         ? options.movementDuration + 2 * RunnerPinch.rest : RunnerPinch.xcuiAnswer)
+    case .drag(let drag):
+      // Auto can fall back to XCUI, which waits for the app to be idle both before and after the drag.
+      return drag.timeout + drag.timing.lift + (drag.mode == "private" ? 0 : RunnerAdjusting.idleWait)
     case .swipe(_, _, let duration, let hold, _): return (duration ?? 0.3) + (hold ?? 0.05)
     // The runner answers within `RunnerAdjusting.longestAnswer` of finding the element (XCUI's idle waits and the last
     // slider correction included), so with the 30 s on top relay waits at least 20 s past the answer.

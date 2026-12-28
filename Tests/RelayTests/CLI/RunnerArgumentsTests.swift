@@ -11,6 +11,77 @@ struct RunnerArgumentsTests {
     return options.operation
   }
 
+  @Test func dragAcceptsIndependentSelectorsAndPoints() throws {
+    let operation = try operation(["drag", "--from-id", "row", "--from-index", "1", "--from-onscreen",
+                                   "--to-label-match", "^Bin", "--to-type", "button", "--to-hittable",
+                                   "--timeout", "4", "--hold", "1", "--duration", "2", "--end-hold", "0.5",
+                                   "--bundle-id", "host", "--mode", "xcui"])
+    guard case .drag(let drag) = operation else { Issue.record("expected a drag"); return }
+    #expect(operation.waitTime == 7.5 + RunnerAdjusting.idleWait)
+    #expect(operation.request.path == "/drag")
+    let body = try #require(operation.request.body)
+    #expect(try RunnerDrag(json: body) == drag)
+    #expect(drag.from == .element(RunnerElementSelector(identifier: "row", index: 1, visibility: .onscreen)))
+    let target = try RunnerElementSelector(json: ["type": "button", "labelMatch": "^Bin", "hittable": true])
+    #expect(drag.to == .element(target))
+    #expect(drag.bundleID == "host")
+    #expect(drag.mode == "xcui")
+    #expect(drag.timing.arrival == 3)
+    #expect(drag.timing.lift == 3.5)
+  }
+
+  @Test func dragAllowsForIdleWaitsUnlessPrivateIsForced() throws {
+    let args = ["drag", "--from-id", "item", "--to", "10,50", "--timeout", "2"]
+    let direct = try operation(args + ["--mode", "private"])
+    #expect(direct.waitTime == 4.8)
+    #expect(try operation(args).waitTime == direct.waitTime + RunnerAdjusting.idleWait)
+    #expect(try operation(args + ["--mode", "xcui"]).waitTime == direct.waitTime + RunnerAdjusting.idleWait)
+  }
+
+  @Test func dragHelpAndErrorsUseTheEndOptions() {
+    let help = Arguments.usage(for: "drag")
+    #expect(help.contains("--from-id"))
+    #expect(help.contains("--to-hittable"))
+    #expect(!help.contains("--scroll"))
+    #expect(!help.contains(" --id "))
+    for option in ["--from", "--to"] {
+      let other = option == "--from" ? "--to" : "--from"
+      do {
+        _ = try operation(["drag", option + "-onscreen", other, "2,3"])
+        Issue.record("accepted a visibility flag alone")
+      } catch {
+        let text = String(describing: error)
+        #expect(text.contains(option + "-id"))
+        #expect(text.contains(option + "-onscreen"))
+        #expect(!text.contains(" --id"))
+      }
+    }
+  }
+
+  @Test func dragRejectsIncompleteOrConflictingEnds() throws {
+    for args in [[], ["--from", "1,2,3"], ["--from", "1,nan"], ["--from", "1,2", "--from-id", "a"],
+                 ["--from-index", "0"], ["--from-label-match", "["], ["--from", "1,2", "--scroll", "up"],
+                 ["--from", "1,2", "--duration", "0"], ["--from", "1,2", "--end-hold", "-1"]] {
+      #expect(throws: ArgumentError.self) { try operation(["drag", "--to-id", "b"] + args) }
+    }
+  }
+
+  @Test func dragErrorsUseCommandLineNames() {
+    let wrong: [([String], String)] = [
+      (["drag", "--from-id", "a", "--from-onscreen=false", "--to", "1,2"],
+       "--from-onscreen does not take a value (got --from-onscreen=false)"),
+      (["drag", "--from", "1,2", "--to-id", "b", "--to-hittable=1"], "--to-hittable does not take a value (got --to-hittable=1)"),
+      (["drag", "--from", "-10,20", "--to", "1,2"], "--from requires x,y of 0 or more"),
+      (["drag", "--from", "1,2", "--to", "3,4", "--timeout", "3"],
+       "--timeout and --bundle-id need an element end, not two x,y points"),
+      (["drag", "--from", "1,2", "--to", "3,4", "--end-hold", "1e300"], "--hold, --duration, and --end-hold are too long together")
+    ]
+    for (arguments, message) in wrong {
+      let error = #expect(throws: ArgumentError.self, "\(arguments)") { try Arguments.parse(arguments) }
+      #expect(error?.description == message, "\(arguments)")
+    }
+  }
+
   @Test func parsesCommandsWithoutArguments() throws {
     #expect(try operation(["ping"]) == .ping)
     #expect(try operation(["health"]) == .health)

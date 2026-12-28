@@ -12,6 +12,12 @@
 - The answer adds `"taps":2`. relay waits 0.15 seconds more for it.
 - An old runner ignores `--count` and taps once; relay then fails with `runner_bad_response` (exit 8). Don't retry: the screen already got one tap. If you started the runner, `relay stop`, then `relay start --rebuild`.
 
+## Dragging
+
+Use `relay drag --from-id card --to-id bin` for a long press, a move and a pause before release (1.1, 1.2 and 0.5 seconds). Set `--hold`, `--duration`, `--end-hold` in seconds. To reduce momentum try `relay drag --from 175,480 --to 175,270 --hold 0.05 --duration 0.65`. Check the final position, as a fast drag can still coast. Use `swipe` to lift immediately. In private mode, a positive end hold covers the last 4 pt, capped at half the distance. Moves of 1 pt or less go directly to the destination.
+
+Prefix selector options on each side, for example `--from-label-match '^Card' --from-index 0 --to 150,300`. Both ends must be visible together. With elements, `--timeout` (0–10 s) and `--bundle-id` apply to both. Scroll first in a separate step. For a target error, use `endpoint` to identify the selector or point to fix. For a display, window, app coverage or hit-test error, inspect the screen first. Success gives the points and actual mode. Check the new order or the destination's state with `source` or `find`. A view can decline the drop.
+
 ## Pinching
 
 `relay pinch 201 500 --scale 2` (zoom in) or `relay pinch --id map --scale 0.5` (zoom out) puts two fingers on either side of the point, or of the visible element's center, along the screen's horizontal axis, and moves them in or out together. It is also a `relay run` step.

@@ -18,6 +18,7 @@
 | `POST /press` | `{"x":200,"y":120,"duration":1.0}`、または `{"element":{…},"duration":1.0}`（`"settle":{"for":0.5,"timeout":3}` も可） | 長押し。`taps` は受け付けません（`400`）。`settle` は「[画面の変化と静止を待つ（settle）](#画面の変化と静止を待つsettle)」 |
 | `POST /find` | `{"element":{"type":"button"},"limit":20,"bundleId":"…","timeout":0,"gone":false}`（`limit`・`bundleId`・`timeout`・`gone` は省略可） | セレクタに一致する要素の一覧（type / identifier / label / value / frame / enabled / onscreen）。ツリー全体を読まずに要素を探せます（「[要素セレクタ](elements.md#要素セレクタ)」）。`element` に `"onscreen": true` / `"hittable": true` を付けると、画面の中の要素 / 押すと当たる要素だけを返します（「[画面の中・押せる要素だけに絞る](elements.md#画面の中押せる要素だけに絞るonscreen--hittable)」。`/tap`・`/press`・`/adjust` のセレクタも同じ）。`labelMatch` / `valueMatch` で label / value を正規表現で探せます（「[正規表現で探す](elements.md#正規表現で探すlabelmatch--valuematch)」）。`gone: true` で、一致する要素がなくなるのを待ちます（「[消えるのを待つ（gone）](elements.md#消えるのを待つgone)」） |
 | `POST /wait` | `{"stable":true,"for":0.5,"timeout":10,"bundleId":"…"}`（`stable` 以外は省略可） | 画面の描画が変わらなくなるまで待ち、`stable` と `waitedMs` を返します。時間切れも HTTP 200 です。値・制約は「[画面が落ち着くまで待つ](screen.md#画面が落ち着くまで待つ)」。未知のキーや不正な値は 400、前面アプリが `bundleId` と違えば 422 です。 |
+| `POST /drag` | `{"from":{"element":{"identifier":"card"}},"to":{"x":180,"y":220}}` | 長押し、移動、静止、指を離す。[両端の指定と時間](#ドラッグdrag) |
 | `POST /swipe` | `{"from":{"x":200,"y":700},"to":{"x":200,"y":200},"duration":0.3,"hold":0.05}` | スワイプ（ドラッグ）。`from`・`to` のどちらかが画面の外なら `400` |
 | `POST /adjust` | `{"element":{"identifier":"volume"},"position":0.5}`、または `{"element":{"type":"pickerWheel","index":0},"pickerValue":"June"}`（`timeout`・`bundleId` は省略可） | スライダーの位置（0〜1）か、ピッカーのホイールの値を設定し、設定した後の値を返します。詳しくは下の「スライダーとピッカー（/adjust）」 |
 | `POST /type` | `{"text":"hello","keys":["return"],"bundleId":"com.apple.Preferences","clear":false}`（`keys`・`bundleId`・`clear` は省略可。`keys` か `clear: true` があれば `text` は省略・空文字でも可。`text` が文字列以外なら `keys` があっても 400） | キーボードのフォーカスがある要素への文字入力。`clear: true` なら先に入力欄を空にし（下の「入力欄を空にする（clear）」）、`text` の後に `keys` を順に送ります。対象の既定は前面アプリ |
@@ -62,7 +63,7 @@ Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/sc
 - `POST /focus` は、目的の要素までフォーカスを動かします（下の「[フォーカスの移動（/focus）](#フォーカスの移動focus)」）。iOS では `422 unsupported_on_platform` です。
 - `/find` の `element` に `"hasFocus": true` を付けると、フォーカスのある要素だけを返します（「[要素セレクタ](elements.md#要素セレクタ)」）。
 - `POST /type` は、入力欄を `select` して開いたキーボードに文字を送ります。`clear: true` は XCTest の文字・キー合成が使えるときに利用できます。
-- `POST /tap`、`/press`、`/swipe`、`/pinch`、`/adjust`、`/key`、`/orientation` と、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` です。`/find` の `scroll`、`/type` の空でない `keys`、`/button` の `volumeUp` / `volumeDown` も同じです。
+- `POST /tap`、`/press`、`/swipe`、`/drag`、`/pinch`、`/adjust`、`/key`、`/orientation` と、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` です。`/find` の `scroll`、`/type` の空でない `keys`、`/button` の `volumeUp` / `volumeDown` も同じです。
 - `/find` の `hittable: true` は、タッチ位置の判定がリモコンのフォーカスを表さないため `422 hit_test_unavailable` です。`onscreen: true` で画面内を絞り、`/source` の `hasFocus` でフォーカスを確認できます。
 
 ### URL を開く（/open）
@@ -81,7 +82,7 @@ Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/sc
 
 ### 画面の外の座標
 
-`/tap`・`/press` の `x`・`y` と `/swipe` の `from`・`to` は、前面アプリの表示の向きでの画面（`/health` の `screen`）の中、つまり `0 ≤ x < screen.width` かつ `0 ≤ y < screen.height` でなければなりません（小数も可。`x = screen.width` は画面の外です）。外なら何も送らずに `400` と `{"ok":false,"code":"point_offscreen","error":"invalid field: x, y: (500, 100) is outside the screen, which is 402x874 points in portrait (0 <= x < 402, 0 <= y < 874; relay health shows the screen)"}` のように返します（`/swipe` では `from:` / `to:`）。以前は画面の外のタッチも `200` を返し、何も起きませんでした。`422`（XCUI で操作に失敗）ではなく `400` にしたのは、操作を試す前に値の範囲で判定でき、ほかの範囲外の値と同じ扱い（CLI では終了コード `7`）にするためです。画面は向きを変えると縦横が入れ替わるので、`relay orientation` の後は `/health` を読み直します。要素を指定したタップ（`element`）は、要素の frame の画面内の部分の中心に当たるので、この判定はありません（画面の外の要素は `422` の `offscreen`）。画面の大きさを SpringBoard から取れず `UIScreen` の値で代用している間（実機では 320×480 の互換モードの値になります）は、正しい座標を拒否しないよう判定を省きます。
+`/tap`・`/press` の `x`・`y` と `/swipe`・`/drag` の座標の `from`・`to` は、前面アプリの表示の向きでの画面（`/health` の `screen`）の中、つまり `0 ≤ x < screen.width` かつ `0 ≤ y < screen.height` でなければなりません（小数も可。`x = screen.width` は画面の外です）。外なら何も送らずに `400` と `{"ok":false,"code":"point_offscreen","error":"invalid field: x, y: (500, 100) is outside the screen, which is 402x874 points in portrait (0 <= x < 402, 0 <= y < 874; relay health shows the screen)"}` のように返します（`/swipe` では `from:` / `to:`）。以前は画面の外のタッチも `200` を返し、何も起きませんでした。`422`（XCUI で操作に失敗）ではなく `400` にしたのは、操作を試す前に値の範囲で判定でき、ほかの範囲外の値と同じ扱い（CLI では終了コード `7`）にするためです。画面は向きを変えると縦横が入れ替わるので、`relay orientation` の後は `/health` を読み直します。要素を指定したタップ（`element`）は、要素の frame の画面内の部分の中心に当たるので、この判定はありません（画面の外の要素は `422` の `offscreen`）。画面の大きさを SpringBoard から取れず `UIScreen` の値で代用している間（実機では 320×480 の互換モードの値になります）は、正しい座標を拒否しないよう判定を省きます。
 
 **ダブルタップ（taps）**: `/tap` の `"taps": 2` で、同じ点を続けて 2 回タップします（地図や写真の拡大、単語の選択など）。`taps` は整数の `1` か `2` で、それ以外（`3`、`1.5`、文字列、真偽値）は `400`、`invalid_request` です。座標・要素の指定、覆われているときの `covered_by_other_app`、別のコントロールに当たるときの `element_point_covered`、`timeout` は 1 回のタップと同じです。2 回とも、要素を 1 回解決した同じ点に送ります。応答には `"taps": 2` が付きます（1 回のときは付きません）。
 
@@ -94,7 +95,7 @@ Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/sc
 
 確かめた環境: iPhone 18 Pro シミュレータ（iOS 27.2、Xcode 27.2）と iPhone 14 Pro（iOS 26.7.1、Xcode 27.2）。実機でも、要素・座標の指定、`private`・`xcui` の経路とも、`taps: 2` はダブルタップと認識されました（`private` は 434–534 ms、`xcui` は 727–813 ms）。
 
-`/tap` `/press` `/swipe` は `"mode": "private" | "xcui" | "auto"` を受け付けます（`auto` は省略と同じで、使えれば `private`。`relay` の `--mode` は `private` と `xcui` だけで、省略すると `auto` と同じになります）。応答の `mode` に実際に使った経路が入り、`/health` の `touchSynthesis` で端末側の既定経路がわかります。詳しくは「[タッチ合成の経路](design.md#タッチ合成の経路)」を参照してください。
+`/tap` `/press` `/swipe` `/drag` は `"mode": "private" | "xcui" | "auto"` を受け付けます（`auto` は省略と同じで、使えれば `private`。`relay` の `--mode` は `private` と `xcui` だけで、省略すると `auto` と同じになります）。応答の `mode` に実際に使った経路が入り、`/health` の `touchSynthesis` で端末側の既定経路がわかります。詳しくは「[タッチ合成の経路](design.md#タッチ合成の経路)」を参照してください。
 
 ### 画面の変化と静止を待つ（settle）
 
@@ -293,6 +294,24 @@ tvOS で、セレクタが選ぶ要素までリモコンの方向ボタンでフ
 - 遠回りが必要な配置（間にフォーカスを受けない領域があり、近づく方向が塞がっている）では `blocked` になることがあります。`relay button` で近くまで動かしてから送り直してください。
 - フォーカスのあるセルが同じ位置・同じ identifier と label のまま中身だけが入れ替わるカルーセル（文字のない画像だけのセルなど）では、動いていても同じ位置に戻ったとみなして `blocked` になることがあります。`relay button --count` で送ってください。
 - `direction` は「フォーカスがある場所からその方向を押す」だけです。別の行にある一覧の要素を探すときは、先にその一覧の要素にフォーカスを移してください。
+
+## ドラッグ（/drag）
+
+```json
+{"from":{"element":{"identifier":"card"}},"to":{"element":{"identifier":"bin"}},"hold":1.1,"duration":1.2,"endHold":0.5,"mode":"auto","bundleId":"com.example.Board","timeout":3}
+```
+
+`POST /drag` の `from` と `to` はそれぞれ `{"x":100,"y":200}`（表示方向の画面上の pt）または `{"element":{…}}`（`/tap` と同じセレクタ）です。片方だけを要素にもできます。両方が座標なら `timeout` と `bundleId` は省きます。要素があるときは同じアプリ（既定は前面）を調べ、両端が同じスナップショットで決まるまで最長 `timeout` 秒待ちます（0〜10、既定 0）。要素の画面内部分の中心を使い、`/tap` と同様に覆いを調べます。子要素が中心に来る入れ物を指定できます。
+
+| フィールド | 秒 | 意味 |
+| --- | --- | --- |
+| `hold` | 0 以上、既定 1.1 | 始点で長押しする |
+| `duration` | 0 より大、既定 1.2 | 直線上を移動する |
+| `endHold` | 0 以上、既定 0.5 | 終点付近で静止に近い動きに使う時間。0 で到着時に離す |
+
+`mode` は `auto`（既定）・`private`・`xcui`。private は一つのイベント記録で送ります。距離が 1 pt を超え、`endHold` が正なら、最後の 4 pt（8 pt 未満の移動では距離の半分）に `endHold` 全体を使い、終点で離します。既定では 4 pt を 0.5 秒で進みます。xcui は距離と `duration` から速度を求め、XCUI の長押し・移動・静止を使います。実際の移動時間は XCUI が決めます。
+
+成功例は `{"ok":true,"mode":"private","from":{"x":125,"y":345},"to":{"x":210,"y":200}}` です。アプリが受け取ったかは操作後の画面で確かめます。両端の確認に失敗したらタッチを送りません。どちらかの座標や要素の指定・解決に失敗した場合、`error` と `endpoint` に `from` か `to` を示します。画面やウィンドウを特定できない場合、別のアプリによる覆い、ヒットテストが使えない場合は、操作全体のエラーとして `endpoint` を省きます。例は画面外の座標（400 `point_offscreen`）、該当なし（422 `element_not_found`）、複数一致（422 `element_ambiguous`）、別のコントロールによる覆い（422 `element_point_covered`）です。
 
 ## ピンチ（/pinch）
 

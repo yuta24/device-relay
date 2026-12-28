@@ -4,6 +4,10 @@
 
 ## 未リリース
 
+### ドラッグ
+
+`relay drag --from-id card --to-id bin`（`POST /drag`）で、長押ししてから移動し、終点で静止して離せます。既存のランナーが 404 を返したら `relay start --rebuild` で更新してください。
+
 ### タップ・長押しの後の変化と静止の確認（--settle）
 
 `relay tap --settle` と `relay press --settle`（HTTP `/tap`・`/press` の `settle`、`relay run` の手順でも使用可）を追加しました。タッチの直前に画像を 1 枚撮り、送ったあとに描画が落ち着くまで待って（静止区間は `--settle-for` で 0.1–5 秒・既定 0.5 秒、打ち切りは 3 秒）、応答に `settle`（`changed`・`stable`・`waitedMs`・`changedArea`）を返します。`--settle` を付けないときの本文・応答・待ち時間は変わりません。

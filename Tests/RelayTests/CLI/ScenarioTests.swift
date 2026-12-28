@@ -72,6 +72,7 @@ struct ScenarioParseTests {
     find --id next --timeout 5
     type 'hello world' --key return
     type -- -dash
+    drag --from-id card --to 100,250 --end-hold 0.4
     swipe 200 700 200 200 --duration 0.3
     tap --id map --count 2
     adjust --type pickerWheel --index 0 --picker-value 'June'
@@ -82,6 +83,7 @@ struct ScenarioParseTests {
       .runner(.find(try RunnerElementSelector(json: ["identifier": "next"]), limit: nil, timeout: 5, bundleID: nil)),
       .runner(.type(text: "hello world", keys: ["return"], bundleID: nil)),
       .runner(.type(text: "-dash", keys: [], bundleID: nil)),
+      .runner(.drag(try RunnerDrag(json: ["from": ["element": ["identifier": "card"]], "to": ["x": 100, "y": 250], "endHold": 0.4]))),
       .runner(.swipe(from: RunnerPoint(x: 200, y: 700), to: RunnerPoint(x: 200, y: 200), duration: 0.3, hold: nil, mode: nil)),
       .runner(.tap(RunnerTouch(target: .element(try RunnerElementSelector(json: ["identifier": "map"])), taps: 2))),
       .runner(.adjust(try RunnerElementSelector(json: ["type": "pickerWheel", "index": 0]), .pickerValue("June"), timeout: nil,

@@ -177,3 +177,107 @@ enum RunnerButton: String, CaseIterable {
     }
   }
 }
+
+/// Both ends of a drag are resolved before the single down/move/lift record is sent.
+struct RunnerDrag: Equatable {
+  enum End: Equatable {
+    case point(CGPoint)
+    case element(RunnerElementSelector)
+
+    var json: [String: Any] {
+      switch self {
+      case .point(let point): return ["x": point.x, "y": point.y]
+      case .element(let selector): return ["element": selector.json]
+      }
+    }
+
+    init(_ name: String, _ value: Any?) throws {
+      let object = value as? [String: Any] ?? [:]
+      if let element = object["element"], object.count == 1 {
+        do { self = .element(try RunnerElementSelector(json: element)) }
+        catch { throw RunnerError.invalidField(String(describing: error)) }
+      } else {
+        guard Set(object.keys) == ["x", "y"],
+              let x = object["x"].flatMap(RunnerRequestValues.number), x.isFinite, x >= 0,
+              let y = object["y"].flatMap(RunnerRequestValues.number), y.isFinite, y >= 0 else {
+          throw RunnerError.invalidField("expected x and y or element")
+        }
+        self = .point(CGPoint(x: x, y: y))
+      }
+    }
+  }
+
+  struct Timing: Equatable {
+    let hold: TimeInterval
+    let duration: TimeInterval
+    let endHold: TimeInterval
+
+    var arrival: TimeInterval { hold + duration }
+    var lift: TimeInterval { arrival + endHold }
+
+    // UIKit can ignore repeated samples at the same position when estimating release velocity.
+    // Spread the last few points over endHold, using at most half of a short move.
+    func path(from: CGPoint, to: CGPoint) -> (points: [CGPoint], offsets: [TimeInterval]) {
+      let distance = hypot(to.x - from.x, to.y - from.y)
+      guard lift > arrival, distance > 1 else {
+        return ([from, from, to], [hold, arrival])
+      }
+      let fraction = min(4 / distance, 0.5)
+      let near = CGPoint(x: to.x + (from.x - to.x) * fraction, y: to.y + (from.y - to.y) * fraction)
+      return ([from, from, near, to], [hold, arrival, lift])
+    }
+  }
+
+  let from: End
+  let to: End
+  let timing: Timing
+  let timeout: TimeInterval
+  var bundleID: String?
+  let mode: String?
+
+  init(json: [String: Any]) throws {
+    let keys = ["from", "to", "hold", "duration", "endHold", "timeout", "bundleId", "mode"]
+    if let unknown = json.keys.sorted().first(where: { !keys.contains($0) }) {
+      throw RunnerError.invalidField(unknown)
+    }
+    func end(_ name: String) throws -> End {
+      do { return try End(name, json[name]) }
+      catch let error as RunnerError { throw error.atDragEnd(name) }
+    }
+    from = try end("from")
+    to = try end("to")
+    func seconds(_ key: String, _ fallback: Double) throws -> Double {
+      guard let value = json[key] else { return fallback }
+      guard let number = RunnerRequestValues.number(value), number.isFinite, number >= 0,
+            key != "duration" || number > 0 else { throw RunnerError.invalidField(key) }
+      return number
+    }
+    let hold = try seconds("hold", 1.1)
+    let duration = try seconds("duration", 1.2)
+    let endHold = try seconds("endHold", 0.5)
+    timing = Timing(hold: hold, duration: duration, endHold: endHold)
+    // The synthesizer converts lift + its completion grace to Int for the timeout error.
+    let limit = Double(Int.max) - 1024
+    guard hold < limit else { throw RunnerError.invalidField("hold") }
+    guard timing.arrival > hold, timing.arrival < limit else { throw RunnerError.invalidField("duration") }
+    guard timing.lift < limit else { throw RunnerError.invalidField("endHold") }
+    guard let timeout = RunnerElementLookup.timeout(json["timeout"]) else { throw RunnerError.invalidField("timeout") }
+    self.timeout = timeout
+    mode = json["mode"] as? String
+    if json["mode"] != nil, !["auto", "private", "xcui"].contains(mode ?? "") { throw RunnerError.invalidField("mode") }
+    bundleID = json["bundleId"] as? String
+    if json["bundleId"] != nil, bundleID?.isEmpty != false { throw RunnerError.invalidField("bundleId") }
+    if case .point = from, case .point = to, bundleID != nil || json["timeout"] != nil {
+      throw RunnerError.invalidField("bundleId and timeout require an element")
+    }
+  }
+
+  var json: [String: Any] {
+    var body: [String: Any] = ["from": from.json, "to": to.json, "hold": timing.hold,
+                               "duration": timing.duration, "endHold": timing.endHold]
+    body["mode"] = mode
+    body["bundleId"] = bundleID
+    if timeout > 0 { body["timeout"] = timeout }
+    return body
+  }
+}

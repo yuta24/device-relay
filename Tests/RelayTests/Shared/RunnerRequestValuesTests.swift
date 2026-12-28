@@ -171,3 +171,116 @@ struct RunnerRequestValuesTests {
     #expect(full["X-Relay-Image-Scale"] == "3")
   }
 }
+
+struct RunnerDragTests {
+  let ends = ["from": ["x": 1, "y": 2], "to": ["x": 10, "y": 12]]
+
+  @Test func dragTimesIncludeBothRests() throws {
+    let drag = try RunnerDrag(json: ends)
+    #expect(drag.timing.hold == 1.1)
+    #expect(drag.timing.arrival == 2.3)
+    let to = CGPoint(x: 100, y: 0)
+    let path = drag.timing.path(from: .zero, to: to)
+    #expect(path.points == [.zero, .zero, CGPoint(x: 96, y: 0), to])
+    #expect(path.offsets == [1.1, 2.3, 2.8])
+    #expect(drag.timing.lift == 2.8)
+    let fast = RunnerDrag.Timing(hold: 0.05, duration: 0.2, endHold: 0.5)
+    let up = fast.path(from: CGPoint(x: 180, y: 600), to: CGPoint(x: 180, y: 240))
+    #expect(up.points.map(\.y) == [600, 600, 244, 240])
+    #expect(up.offsets == [0.05, 0.25, 0.75])
+    #expect(fast.lift == up.offsets.last)
+    let short = fast.path(from: .zero, to: CGPoint(x: 3, y: 4))
+    #expect(short.points[2] == CGPoint(x: 1.5, y: 2))
+    let tiny = fast.path(from: .zero, to: CGPoint(x: 0, y: 1))
+    #expect(tiny.offsets == [0.05, 0.25])
+    #expect(fast.lift == 0.75)
+    let immediate = try RunnerDrag(json: ["from": drag.from.json, "to": drag.to.json, "hold": 0, "endHold": 0])
+    #expect(immediate.timing.path(from: .zero, to: to).offsets == [0, immediate.timing.duration])
+    #expect(immediate.timing.hold == 0)
+    #expect(immediate.timing.lift == immediate.timing.duration)
+  }
+
+  @Test func dragPathMovesDirectlyWithinOnePoint() {
+    let timing = RunnerDrag.Timing(hold: 0.05, duration: 0.3, endHold: 0.5)
+    let point = CGPoint(x: 5, y: 5)
+    let same = timing.path(from: point, to: point)
+    #expect(same.points == [point, point, point])
+    #expect(same.offsets == [timing.hold, timing.arrival])
+    for to in [CGPoint(x: 0.99, y: 0), CGPoint(x: 0, y: 1)] {
+      #expect(timing.path(from: .zero, to: to).points == [.zero, .zero, to])
+    }
+    let over = timing.path(from: .zero, to: CGPoint(x: 1.02, y: 0))
+    #expect(over.points == [.zero, .zero, CGPoint(x: 0.51, y: 0), CGPoint(x: 1.02, y: 0)])
+    #expect(over.offsets == [timing.hold, timing.arrival, timing.lift])
+  }
+
+  @Test func dragErrorsNameTheEndOnce() {
+    var body: [String: Any] = ends
+    body["to"] = ["x": -1, "y": 2]
+    do {
+      _ = try RunnerDrag(json: body)
+      Issue.record("accepted a negative point")
+    } catch let error as RunnerError {
+      #expect(error.description == "to: invalid field: expected x and y or element")
+    } catch { Issue.record("unexpected error: \(error)") }
+    let offscreen = RunnerError.pointOffscreen("from: (500, 1) is outside the screen").atDragEnd("from")
+    #expect(offscreen.description == "invalid field: from: (500, 1) is outside the screen")
+    #expect(offscreen.json["error"] as? String == offscreen.description)
+    #expect(offscreen.json["endpoint"] as? String == "from")
+  }
+
+  @Test func dragTimingErrorsNameTheFieldThatOverflows() {
+    for key in ["hold", "duration", "endHold"] {
+      var body: [String: Any] = ends
+      body[key] = 1e300
+      do {
+        _ = try RunnerDrag(json: body)
+        Issue.record("accepted \(key) above the lift limit")
+      } catch let error as RunnerError {
+        #expect(error.description == RunnerError.invalidField(key).description)
+      } catch { Issue.record("unexpected error: \(error)") }
+    }
+  }
+
+  @Test func onlyLocalErrorsIdentifyADragEnd() {
+    let covered = RunnerCoverage.Covered(target: "a", foreground: "b", alert: nil)
+    for failure: RunnerError in [.displayUnknown("display"), .windowPositionUnknown("window"),
+                                 .coveredByOtherApp(covered), .hitTestUnavailable("hit test")] {
+      let reported = failure.atDragEnd("to")
+      #expect(reported.status == failure.status)
+      #expect(reported.code == failure.code)
+      #expect(reported.description == failure.description)
+      #expect(reported.json["endpoint"] == nil)
+    }
+    let point = RunnerError.pointOffscreen("x is outside").atDragEnd("to")
+    #expect(point.json["endpoint"] as? String == "to")
+    #expect(point.code == .pointOffscreen)
+  }
+
+  @Test func dragRejectsAnInvalidEndByName() throws {
+    for name in ["from", "to"] {
+      var body: [String: Any] = ends
+      body[name] = ["x": 1, "element": ["identifier": "item"]]
+      do {
+        _ = try RunnerDrag(json: body)
+        Issue.record("accepted a mixed target")
+      } catch let error as RunnerError {
+        #expect(error.code == .invalidRequest)
+        #expect(error.json["endpoint"] as? String == name)
+      }
+    }
+  }
+
+  @Test func dragDoesNotAcceptPartialTargetsOrInvalidTiming() {
+    for (name, value): (String, Any) in [
+      ("from", ["x": 3]), ("to", ["x": 1, "y": true]), ("to", ["element": [:]]),
+      ("from", ["element": ["identifier": "row"], "x": 2]), ("to", ["x": 1, "y": Double.infinity]),
+      ("mode", "bad"), ("duration", false), ("hold", -1), ("duration", 0), ("endHold", -0.1),
+      ("timeout", 3), ("bundleId", "app"), ("scroll", ["direction": "up"])
+    ] {
+      var body: [String: Any] = ends
+      body[name] = value
+      #expect(throws: RunnerError.self) { try RunnerDrag(json: body) }
+    }
+  }
+}

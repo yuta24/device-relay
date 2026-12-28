@@ -110,6 +110,9 @@ extension RunnerOperation {
     case .press(var touch):
       touch.bundleID = try resolve(touch.bundleID)
       return .press(touch)
+    case .drag(var drag):
+      drag.bundleID = try resolve(drag.bundleID)
+      return .drag(drag)
     case .pinch(var touch, let options):
       touch.bundleID = try resolve(touch.bundleID)
       return .pinch(touch, options)

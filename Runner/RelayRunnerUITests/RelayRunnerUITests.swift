@@ -360,7 +360,7 @@ final class RelayRunnerUITests: XCTestCase {
     case ("GET", "/source"):
       return try source(query: request.query)
     #if os(tvOS)
-    case ("POST", "/tap"), ("POST", "/press"), ("POST", "/swipe"), ("POST", "/pinch"), ("POST", "/adjust"),
+    case ("POST", "/tap"), ("POST", "/press"), ("POST", "/drag"), ("POST", "/swipe"), ("POST", "/pinch"), ("POST", "/adjust"),
          ("POST", "/key"), ("POST", "/orientation"), ("GET", "/hinge"), ("POST", "/hinge"):
       throw RunnerError.unsupportedOnPlatform("\(request.method) \(request.path) is unavailable on tvOS")
     #else
@@ -377,6 +377,8 @@ final class RelayRunnerUITests: XCTestCase {
       return try adjust(RunnerJSON(request.body))
     case ("POST", "/pinch"):
       return try pinch(RunnerJSON(request.body))
+    case ("POST", "/drag"):
+      return try drag(RunnerJSON(request.body))
     case ("POST", "/swipe"):
       let body = try RunnerJSON(request.body)
       return ok(mode: try swipe(body, mode: touchMode(body)))
@@ -470,7 +472,7 @@ final class RelayRunnerUITests: XCTestCase {
       }
       return ok()
     case (_, "/health"), (_, "/foreground"), (_, "/screenshot"), (_, "/source"), (_, "/tap"), (_, "/press"),
-         (_, "/wait"), (_, "/find"), (_, "/adjust"), (_, "/pinch"), (_, "/swipe"), (_, "/type"), (_, "/key"), (_, "/button"), (_, "/focus"), (_, "/hinge"), (_, "/orientation"), (_, "/launch"),
+         (_, "/wait"), (_, "/find"), (_, "/adjust"), (_, "/pinch"), (_, "/drag"), (_, "/swipe"), (_, "/type"), (_, "/key"), (_, "/button"), (_, "/focus"), (_, "/hinge"), (_, "/orientation"), (_, "/launch"),
          (_, "/open"), (_, "/terminate"), (_, "/shutdown"):
       throw RunnerError.methodNotAllowed
     default:
@@ -1127,28 +1129,34 @@ final class RelayRunnerUITests: XCTestCase {
   /// Resolve and verify once, with the same wait/coverage/window policy for tap, press and pinch.
   private func touchTarget(selector: RunnerElementSelector, bundleID: String, timeout: TimeInterval) throws -> RunnerElementTarget {
     return try waitForElements(bundleID: bundleID, timeout: timeout) { root, isLastAttempt -> RunnerElementTarget? in
-      try self.checkPatternTime(selector, in: root)
-      // Without the window's position a frame says nothing about the screen, and a touch would miss
-      // while reporting success. It can be passing, as while a window moves, so it is waited out too.
-      if case .unknown(let message)? = self.commandWindow {
-        guard isLastAttempt else { return nil }
-        throw RunnerError.windowPositionUnknown(RunnerWindows.touchError(message))
+      try self.touchTarget(selector: selector, bundleID: bundleID, in: root, isLastAttempt: isLastAttempt)
+    }
+  }
+
+  private func touchTarget(
+    selector: RunnerElementSelector, bundleID: String, in root: RunnerElementNode, isLastAttempt: Bool
+  ) throws -> RunnerElementTarget? {
+    try checkPatternTime(selector, in: root)
+    // Without the window's position a frame says nothing about the screen, and a touch would miss
+    // while reporting success. It can be passing, as while a window moves, so it is waited out too.
+    if case .unknown(let message)? = commandWindow {
+      guard isLastAttempt else { return nil }
+      throw RunnerError.windowPositionUnknown(RunnerWindows.touchError(message))
+    }
+    let screen = CGRect(origin: .zero, size: self.screen(in: interfaceOrientation()).size)
+    var resolved = selector.resolve(in: root, screen: screen, hitTest: try hitTest(for: selector))
+    if case .success(let target) = resolved {
+      try requireUncovered(bundleID)
+      if canVerifyCommandHit {
+        resolved = target.verified(hitTest: displayedHitTest(), in: root)
       }
-      let screen = CGRect(origin: .zero, size: self.screen(in: self.interfaceOrientation()).size)
-      var resolved = selector.resolve(in: root, screen: screen, hitTest: try self.hitTest(for: selector))
-      if case .success(let target) = resolved {
-        try self.requireUncovered(bundleID)
-        if self.canVerifyCommandHit {
-          resolved = target.verified(hitTest: self.displayedHitTest(), in: root)
-        }
-      }
-      switch resolved {
-      case .success(let target):
-        return target
-      case .failure(let failure):
-        guard isLastAttempt || !failure.isRetryable else { return nil }
-        throw RunnerError.elementNotResolved(failure)
-      }
+    }
+    switch resolved {
+    case .success(let target):
+      return target
+    case .failure(let failure):
+      guard isLastAttempt || !failure.isRetryable else { return nil }
+      throw RunnerError.elementNotResolved(failure)
     }
   }
 
@@ -1914,22 +1922,64 @@ final class RelayRunnerUITests: XCTestCase {
     let duration = try body.positiveDouble("duration", default: 0.3)
     let hold = try body.nonNegativeDouble("hold", default: 0.05)
     try requireOnScreen([("from", from.x, from.y), ("to", to.x, to.y)])
+    return try move(from: from, to: to, timing: .init(hold: hold, duration: duration, endHold: 0), mode: mode)
+  }
+
+  private func drag(_ body: RunnerJSON) throws -> RunnerHTTPResponse {
+    let drag = try RunnerDrag(json: body.object)
+    let mode = try touchMode(body)
+    func check(_ name: String, _ point: CGPoint) throws {
+      do { try requireOnScreen([(name, point.x, point.y)]) }
+      catch let error as RunnerError { throw error.atDragEnd(name) }
+    }
+    // Reject bad coordinates immediately, even if the other end would need to wait.
+    if case .point(let point) = drag.from { try check("from", point) }
+    if case .point(let point) = drag.to { try check("to", point) }
+
+    let from: CGPoint, to: CGPoint
+    if case .point(let start) = drag.from, case .point(let finish) = drag.to {
+      (from, to) = (start, finish)
+    } else {
+      let bundleID = drag.bundleID ?? foregroundApplication().bundleID
+      (from, to) = try waitForElements(bundleID: bundleID, timeout: drag.timeout) { root, last in
+        func resolve(_ name: String, _ end: RunnerDrag.End) throws -> CGPoint? {
+          switch end {
+          case .point(let point):
+            return point
+          case .element(let selector):
+            do {
+              return try self.touchTarget(selector: selector, bundleID: bundleID, in: root, isLastAttempt: last)?.point
+            } catch let error as RunnerError {
+              throw error.atDragEnd(name)
+            }
+          }
+        }
+        guard let from = try resolve("from", drag.from), let to = try resolve("to", drag.to) else { return nil }
+        // The screen may have rotated while waiting for the other end.
+        if case .point = drag.from { try check("from", from) }
+        if case .point = drag.to { try check("to", to) }
+        return (from, to)
+      }
+    }
+    let used = try move(from: (from.x, from.y), to: (to.x, to.y), timing: drag.timing, mode: mode)
+    return annotated(["ok": true, "mode": used.rawValue, "from": RunnerElementTree.json(from), "to": RunnerElementTree.json(to)])
+  }
+
+  private func move(
+    from: (x: Double, y: Double), to: (x: Double, y: Double), timing: RunnerDrag.Timing, mode: TouchMode
+  ) throws -> TouchMode {
     if mode == .private {
-      // Down at `from`, rest for `hold`, move to `to` over `duration`, lift immediately.
-      try synthesizeTouch(
-        points: [from, from, to],
-        offsets: [hold, hold + duration],
-        liftOffset: hold + duration
-      )
+      let path = timing.path(from: CGPoint(x: from.x, y: from.y), to: CGPoint(x: to.x, y: to.y))
+      try synthesizeTouch(points: path.points.map { ($0.x, $0.y) }, offsets: path.offsets, liftOffset: timing.lift)
       return .private
     }
     let distance = hypot(to.x - from.x, to.y - from.y)
-    let velocity = XCUIGestureVelocity(rawValue: max(distance / duration, 1))
+    let velocity = XCUIGestureVelocity(rawValue: max(distance / timing.duration, 1))
     try coordinate(x: from.x, y: from.y).press(
-      forDuration: hold,
+      forDuration: timing.hold,
       thenDragTo: coordinate(x: to.x, y: to.y),
       withVelocity: velocity,
-      thenHoldForDuration: 0
+      thenHoldForDuration: timing.endHold
     )
     return .xcui
   }

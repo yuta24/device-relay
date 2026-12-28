@@ -39,7 +39,7 @@ Choose a `tvOS` simulator or a paired Apple TV by UDID; neither is selected auto
 
 Use `screenshot`, `source`, `foreground`, `find --onscreen`, `wait --stable`, `launch`, and `terminate` to observe and navigate. To act on an element, use `relay focus <selector> --select` instead of pressing arrows yourself: it presses arrows until the focus is on the element (or the button or cell holding it), then select. For an element not yet loaded further along a list, first focus an item of that list, then add `--direction right` (or the way the list runs). `relay find --has-focus` shows where the focus is, and `hasFocus` marks it in `source --format compact`. Send other buttons with `button up|down|left|right|select|menu|playPause|home`; `--count <n>` repeats a press and `--duration <s>` holds it (a long press of select opens a context menu). `focus_unreachable` (exit 6) means the arrows stopped bringing the focus closer: read `focused` and `reason` in the answer, move it with `button`, or select the button or cell holding the element. After `button home`, use `foreground` to check for `com.apple.HeadBoard` or the fallback `com.apple.PineBoard`. To type, focus a field and press `select` to open the keyboard. Then use `type` or `type --clear`.
 
-`tap`, `press`, `swipe`, `pinch`, `adjust`, `key`, `orientation`, `hinge`, `find --scroll`, and `type --key` are iOS-only; `focus` and `button --count` / `--duration` are tvOS-only. Touch hit testing (`find --hittable`) is unavailable on tvOS.
+`tap`, `press`, `swipe`, `drag`, `pinch`, `adjust`, `key`, `orientation`, `hinge`, `find --scroll`, and `type --key` are iOS-only; `focus` and `button --count` / `--duration` are tvOS-only. Touch hit testing (`find --hittable`) is unavailable on tvOS.
 
 ## Rules
 
@@ -58,6 +58,7 @@ Use `screenshot`, `source`, `foreground`, `find --onscreen`, `wait --stable`, `l
 - Pick selectors from `relay source --format compact --filter interactive` or `relay find`: a line's `type`, `label`, `id`, `value` are selectors. Use the whole tree only when needed ([formats](references/element-tree.md)).
 - Prefer selectors (`--id`, else `--label` + `--type`) over coordinates.
 - Coordinates: points from the top left (`relay tap x y`; `relay swipe x1 y1 x2 y2` to scroll).
+- Reorder or drop: `relay drag --from-id card --to-id bin`. Check the order or receipt afterward ([dragging](references/gestures-and-controls.md#dragging)).
 - Double-tap: `tap --count 2`, not two taps. Zoom: `pinch`. Sliders, pickers: `adjust`, not `swipe`.
 - Text: tap the field, `relay type "text"` (`--key return` submits); to replace text, `relay type --clear "text"`, not repeated `delete`; `relay key return|delete|space`.
 - Wait with `relay find <selector> --timeout <s>` (≤ 10 s, repeat for longer) or `tap --timeout`; for it to go, `find <selector> --gone --timeout <s> --require`; for motion to end, `relay wait --stable`; to see if a tap or press changed and settled the screen without reading a screenshot, `tap --settle` / `press --settle` ([waiting](references/waiting-for-the-screen.md)). Never `sleep`.

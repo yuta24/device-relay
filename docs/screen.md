@@ -5,7 +5,7 @@
 ## 座標系と画面の向き
 
 - 座標は **前面アプリの表示の向き（interface orientation）での、画面左上を原点とするポイント単位** です。縦向きなら 402×874、横向きなら 874×402 の範囲で指定します（iPhone 17 Pro の場合）。
-- 画面の外の座標（`0 ≤ x < screen.width`、`0 ≤ y < screen.height` の外）への `/tap`・`/press`・`/swipe` は、何も送らずに `400` になります（「[画面の外の座標](http-api.md#エンドポイント)」）。縦向きの (500, 100) は iPhone 17 Pro では画面の外ですが、横向き（874×402）では中です。
+- 画面の外の座標（`0 ≤ x < screen.width`、`0 ≤ y < screen.height` の外）への `/tap`・`/press`・`/swipe`・`/drag` は、何も送らずに `400` になります（「[画面の外の座標](http-api.md#エンドポイント)」）。縦向きの (500, 100) は iPhone 17 Pro では画面の外ですが、横向き（874×402）では中です。
 - `/health` の `screen.width` / `screen.height` はこの向きでの値です。`orientation` は表示の向きを `/orientation` と同じ名前（`portrait` / `portraitUpsideDown` / `landscapeLeft` / `landscapeRight`）で返します。`/orientation landscapeLeft` の後は `"orientation":"landscapeLeft"` になります（UIKit の interface orientation としては `landscapeRight` にあたります。デバイスとインターフェースで左右の名前が逆になるためです）。
 - 表示の向きは、端末の向き（`XCUIDevice.orientation`）と一致するとは限りません。横向きの iPhone でもホーム画面は縦のままですし、iPhone のアプリは `portraitUpsideDown` に回転しません。そのため、端末の向きではなく、リクエストのたびに前面アプリの向きを読み直します。`/orientation` を使わずに端末を手で回した場合や、アプリを切り替えた場合にも追従します。
 - `/orientation portraitUpsideDown` の後も、`/health` の `orientation` が直前の向きのままになることがあります。iPhone のアプリの多くは上下逆さに回転しないためです。表示が逆さになった場合の座標変換は実装していますが、検証していません。
@@ -112,12 +112,12 @@ CLI は表示の取得と最後の画像取得に備えて 180 秒、さらに�
 
 ## iPad のウィンドウ表示
 
-iPadOS 26 以上の「ウィンドウ表示のアプリ」や Stage Manager、Slide Over では、アプリは画面の一部に表示されます。座標（`/tap`・`/press`・`/swipe` の `x`・`y`、スクリーンショット、`screen`）はウィンドウが何であっても画面全体の座標のままで、要素の frame も画面の座標に変換して返します。
+iPadOS 26 以上の「ウィンドウ表示のアプリ」や Stage Manager、Slide Over では、アプリは画面の一部に表示されます。座標（`/tap`・`/press`・`/swipe`・`/drag` の `x`・`y`、スクリーンショット、`screen`）はウィンドウが何であっても画面全体の座標のままで、要素の frame も画面の座標に変換して返します。
 
 - **アプリのスナップショットは画面の座標を返しません**: window は常に `(0, 0)` から始まり、要素はその中の座標です。XCUI の値をそのまま使うと、要素指定の `/tap` は `ok: true` のまま別の場所に送られます。
 - **ウィンドウの位置**: SpringBoard の要素ツリーで、ウィンドウごとにある `card:<バンドル ID>:sceneID:<シーン>` の要素の frame を読みます（`SBSwitcherWindow:` で始まる先頭の window だけをスナップショットし、そこになければ SpringBoard 全体を読みます）。この frame は横向きでも縦向きの座標で返るので、表示の向きに変換します。識別子は非公開です（「[ウィンドウの位置](private-api.md#ウィンドウの位置)」）。
 - **倍率**: `画面の座標 = ウィンドウの原点 + (要素の座標 × ウィンドウの大きさ ÷ アプリの大きさ)` です。リサイズできるアプリでは倍率は 1 です。`UIRequiresFullScreen` のアプリはリサイズできず、シーンは画面の大きさのまま、SpringBoard が縮小して表示します（1133×744 のシーンを 957×629 で表示すると 0.845 倍）。
-- **変換するもの**: `/find`・`/source`（`format=text` を除く）の frame と、要素指定の `/tap`・`/press` の `frame`・`point`（`/adjust` は、XCUI の要素を探すときにこの画面の座標を使います）。経路（`private`・`xcui`）によらず同じ座標を送ります。変換したときは、応答に `window`（`{"x","y","width","height","scale"}`）が付きます。全画面のアプリの応答は変わりません。`/health` には足していません（速さを変えないためです。位置は `relay find --type window` でわかります）。
+- **変換するもの**: `/find`・`/source`（`format=text` を除く）の frame と、要素指定の `/tap`・`/press` の `frame`・`point`、要素で指定した端がある `/drag` の `from`・`to`（`/adjust` は、XCUI の要素を探すときにこの画面の座標を使います）。経路（`private`・`xcui`）によらず同じ座標を送ります。変換したときは、応答に `window`（`{"x","y","width","height","scale"}`）が付きます。全画面のアプリの応答は変わりません。`/health` には足していません（速さを変えないためです。位置は `relay find --type window` でわかります）。
 - **タップ位置**: frame と「画面の中に見えているウィンドウ」の重なりの中心です。ウィンドウの外にスクロールした要素や、画面の外にあるウィンドウ（Stage Manager の脇のサムネイルなど）の要素は `offscreen`（`element_not_hittable`）になります。
 - **キーボード**: リサイズできるアプリのキーボードはウィンドウの外にはみ出して画面いっぱいに出るので、別の window として扱い、ウィンドウの原点や倍率は掛けません。横向きでは frame が縦向きの座標で返るので変換します（全画面のアプリでも同じです）。`UIRequiresFullScreen` のアプリのキーボードはウィンドウの中に縮小して出ます。
 
