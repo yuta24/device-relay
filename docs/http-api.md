@@ -13,9 +13,9 @@
 | `GET /foreground` | – | 前面アプリの `bundleId` と `pid`、取得経路 `source`（`private` / `fallback`）。詳しくは「前面アプリ」 |
 | `GET /screenshot` | `?format=png\|jpeg&quality=0.05–1.0&maxSize=<px>&scale=<px/pt>`（既定は png、jpeg の既定 quality は 0.7。範囲外・数値以外の quality と、png への quality の指定は 400。`maxSize`・`scale` は省略時は縮小なし） | 画面全体のスクリーンショット（表示の向きに正規化済み）。`maxSize`・`scale` で端末側で縮小します。画像と座標の関係を `X-Relay-*` ヘッダーで返します。詳しくは「[スクリーンショットの縮小](screen.md#スクリーンショットの縮小)」 |
 | `GET /source` | `?format=json\|text\|compact&filter=interactive&maxDepth=<n>&bundleId=`（既定は json、bundleId の既定は前面アプリ） | XCUI の要素ツリー。json は要素ごとの属性と frame、text は `debugDescription`、compact は 1 行 1 要素。`filter=interactive` で操作できる要素だけに絞ります。詳しくは「[要素ツリー（/source）](elements.md#要素ツリーsource)」 |
-| `POST /tap` | `{"x":200,"y":120}`、または `{"element":{"identifier":"relay.input"}}`（`"taps":2` でダブルタップ。省略は 1） | タップ。`element` で要素を指定すると、その frame の中心をタップします（「[要素セレクタ](elements.md#要素セレクタ)」）。座標が画面の外なら `400`（下の「画面の外の座標」）。`taps` は下の「ダブルタップ（taps）」 |
+| `POST /tap` | `{"x":200,"y":120}`、または `{"element":{"identifier":"relay.input"}}`（`"taps":2` でダブルタップ。省略は 1。`"settle":{"for":0.5,"timeout":3}` で変化と静止の確認） | タップ。`element` で要素を指定すると、その frame の中心をタップします（「[要素セレクタ](elements.md#要素セレクタ)」）。座標が画面の外なら `400`（下の「画面の外の座標」）。`taps` は下の「ダブルタップ（taps）」、`settle` は「[画面の変化と静止を待つ（settle）](#画面の変化と静止を待つsettle)」 |
 | `POST /pinch` | `{"x":201,"y":500,"scale":2,"radius":50,"duration":0.6}` または `{"element":{…},"scale":0.5}` | 2本指のピンチ。値・mode・応答は「[ピンチ](#ピンチpinch)」 |
-| `POST /press` | `{"x":200,"y":120,"duration":1.0}`、または `{"element":{…},"duration":1.0}` | 長押し。`taps` は受け付けません（`400`） |
+| `POST /press` | `{"x":200,"y":120,"duration":1.0}`、または `{"element":{…},"duration":1.0}`（`"settle":{"for":0.5,"timeout":3}` も可） | 長押し。`taps` は受け付けません（`400`）。`settle` は「[画面の変化と静止を待つ（settle）](#画面の変化と静止を待つsettle)」 |
 | `POST /find` | `{"element":{"type":"button"},"limit":20,"bundleId":"…","timeout":0,"gone":false}`（`limit`・`bundleId`・`timeout`・`gone` は省略可） | セレクタに一致する要素の一覧（type / identifier / label / value / frame / enabled / onscreen）。ツリー全体を読まずに要素を探せます（「[要素セレクタ](elements.md#要素セレクタ)」）。`element` に `"onscreen": true` / `"hittable": true` を付けると、画面の中の要素 / 押すと当たる要素だけを返します（「[画面の中・押せる要素だけに絞る](elements.md#画面の中押せる要素だけに絞るonscreen--hittable)」。`/tap`・`/press`・`/adjust` のセレクタも同じ）。`labelMatch` / `valueMatch` で label / value を正規表現で探せます（「[正規表現で探す](elements.md#正規表現で探すlabelmatch--valuematch)」）。`gone: true` で、一致する要素がなくなるのを待ちます（「[消えるのを待つ（gone）](elements.md#消えるのを待つgone)」） |
 | `POST /wait` | `{"stable":true,"for":0.5,"timeout":10,"bundleId":"…"}`（`stable` 以外は省略可） | 画面の描画が変わらなくなるまで待ち、`stable` と `waitedMs` を返します。時間切れも HTTP 200 です。値・制約は「[画面が落ち着くまで待つ](screen.md#画面が落ち着くまで待つ)」。未知のキーや不正な値は 400、前面アプリが `bundleId` と違えば 422 です。 |
 | `POST /swipe` | `{"from":{"x":200,"y":700},"to":{"x":200,"y":200},"duration":0.3,"hold":0.05}` | スワイプ（ドラッグ）。`from`・`to` のどちらかが画面の外なら `400` |
@@ -95,6 +95,31 @@ Apple TV シミュレータでは `GET /ping`、`/health`、`/foreground`、`/sc
 確かめた環境: iPhone 18 Pro シミュレータ（iOS 27.2、Xcode 27.2）と iPhone 14 Pro（iOS 26.7.1、Xcode 27.2）。実機でも、要素・座標の指定、`private`・`xcui` の経路とも、`taps: 2` はダブルタップと認識されました（`private` は 434–534 ms、`xcui` は 727–813 ms）。
 
 `/tap` `/press` `/swipe` は `"mode": "private" | "xcui" | "auto"` を受け付けます（`auto` は省略と同じで、使えれば `private`。`relay` の `--mode` は `private` と `xcui` だけで、省略すると `auto` と同じになります）。応答の `mode` に実際に使った経路が入り、`/health` の `touchSynthesis` で端末側の既定経路がわかります。詳しくは「[タッチ合成の経路](design.md#タッチ合成の経路)」を参照してください。
+
+### 画面の変化と静止を待つ（settle）
+
+`/tap`・`/press` のボディに `"settle": {"for": 0.5, "timeout": 3}`（`for`・`timeout` はどちらも省略可。`for` は 0.1–5 秒・既定 0.5、`timeout` は 0–10 秒・既定 3）を付けると、タッチの直前に 1 枚画像を撮り、タッチを送ったあとに `/wait` と同じ静止の判定で待って、応答に `settle` を付けます。`settle` がオブジェクトでない場合、未知のキー、型の違い、範囲外の値は `400`、`invalid_request` です。座標・要素の指定、`taps: 2`、`scroll` と併用できます。tvOS では `/tap`・`/press` と同じく `422`、`unsupported_on_platform` です。`settle` を付けないときの本文・応答・待ち時間は変わりません。
+
+```json
+{"ok":true,"mode":"private","bundleId":"…","point":{…},
+ "settle":{"changed":true,"stable":true,"waitedMs":640,"changedArea":{"x":0,"y":88,"width":402,"height":700}}}
+```
+
+| 項目 | 意味 |
+| --- | --- |
+| `changed` | タッチの直前の画像と、タッチのあとのどれか 1 枚でも違えば `true`（変化を見る前に画像がとれなくなれば `null`） |
+| `stable` | `for` 秒のあいだ描画が変わらなかったか（`/wait` と同じ判定） |
+| `waitedMs` | タッチのあと待った時間（ms） |
+| `changedArea` | 違った画素を囲む範囲（表示の向きのポイント単位）。変化なし、または画面の大きさが変わったときは `null` |
+| `error` | タッチのあとに画像がとれなかったときだけ入る理由 |
+
+- タッチの場所を決めたあと、直前の画像がとれなければ何も送らずにエラー（本文に `nothing was sent` を含む）を返します。
+- `changed: false` も `stable: false` も HTTP 200（`ok: true`、CLI は終了コード 0）です。送ったあとに画像がとれなくても、`ok: true` のまま `settle` に `stable: false` と `error` を入れます（エラーにすると「送っていない」と読まれて二重にタップされるため）。変化を見る前の失敗では `changed: null`・`changedArea: null`、変化を見たあとの失敗では `changed: true` とそれまでの `changedArea` を残します。
+- `changedArea` は、時計やカーソルだけの変化を呼ぶ側が見分けるためのもので、ランナーは「届いた」「届かなかった」を判定しません。
+- **変化した ≠ 届いた**: 時計・動画・スピナー・カーソルの点滅、前の操作のアニメーションの続きでも `changed: true` になります。出た直後のダイアログのボタンが無視される場面（「[別のアプリに覆われているとき](elements.md#別のアプリに覆われているとき)」）でも、出てくる動きの途中なら `true` になりうるので、前の操作にも `settle` を付けて落ち着いてから押します。
+- **変化なし ≠ 届かなかった**: 通信のあとの表示、長辺 256 px に縮めると消える小さな変化、タッチの完了を待つあいだに出て消えた強調は見逃します。
+- 直前の画像をとるぶん場所を決めてから触れるまでが延びるため、動いている要素では外れやすくなります。
+- `settle` を知らない古いランナーは `settle` を無視して応答に入れません。CLI はこれを `runner_bad_response`（終了コード 8）にし、`relay start --rebuild` を案内します（この場合もタッチは送られています）。
 
 ### `/health` の応答
 

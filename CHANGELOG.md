@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+### タップ・長押しの後の変化と静止の確認（--settle）
+
+`relay tap --settle` と `relay press --settle`（HTTP `/tap`・`/press` の `settle`、`relay run` の手順でも使用可）を追加しました。タッチの直前に画像を 1 枚撮り、送ったあとに描画が落ち着くまで待って（静止区間は `--settle-for` で 0.1–5 秒・既定 0.5 秒、打ち切りは 3 秒）、応答に `settle`（`changed`・`stable`・`waitedMs`・`changedArea`）を返します。`--settle` を付けないときの本文・応答・待ち時間は変わりません。
+
+ランナーの作り直しが必要です。動作中なら `relay stop` して `relay start --rebuild` で起動し直してください。古いランナーは `settle` を無視して応答に入れず、CLI は `runner_bad_response`（終了コード 8）になります（この場合もタッチは送られています）。エージェントのスキルを入れている場合は、`relay skill install`（または `--global`）で入れ直してください。[画面の変化と静止を待つ（settle）](docs/http-api.md#画面の変化と静止を待つsettle)
+
 ### runner.json を消すのは自分のものだけ
 
 `relay start` は、終わるときに自分のトークンが書かれた runner.json だけを消すようになりました。これまでは、セッションなしでポートを変えて 2 つ起動すると、先に起動したものが終わるとき（ready の前に失敗したときも）、後から起動したものが書いた `~/.relay/runner.json` を消していました。そのあとは `relay ping` などが後のランナーに届かず、終了コード `3` になっていました。

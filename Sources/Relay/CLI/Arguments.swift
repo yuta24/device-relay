@@ -118,7 +118,7 @@ enum Arguments {
   static let valuelessOptions: Set<String> = [
     "--json", "--simulator", "--rebuild", "--verbose", "--allow-wifi", "--background", "--all", "--stdin",
     "--require", "--quiet", "--check", "--force", "--build", "--remove", "--link", "--global", "--help", "--version",
-    "--restart", "--stable", "--follow", "--gone", "--clear", "--onscreen", "--hittable"
+    "--restart", "--stable", "--follow", "--gone", "--clear", "--onscreen", "--hittable", "--settle"
   ]
 
   /// Rewrites `--opt=value` as `--opt value`, the one form the parsers read, before any of them looks at the

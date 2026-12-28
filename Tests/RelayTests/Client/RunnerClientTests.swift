@@ -305,4 +305,72 @@ extension RunnerClientTests {
     #expect(try perform(operation, transport: Self.answer(400, #"{"ok":false,"error":"invalid timeout","swipes":0}"#)).status == 7)
     #expect(try perform(operation, transport: Self.answer(409, #"{"ok":false,"code":"busy"}"#)).status == 5)
   }
+
+  /// A runner from before `settle` ignores it and omits `settle` from the answer: relay flags it as
+  /// `runner_bad_response` (exit 8) and warns that the touch was already sent.
+  @Test func settleRequiresAcknowledgementAndExtendsTheTimeout() throws {
+    let settle = RunnerStability.Options(duration: 0.3, timeout: 3)
+    let tap = RunnerOperation.tap(RunnerTouch(target: .point(RunnerPoint(x: 10, y: 20)), settle: settle))
+    let press = RunnerOperation.press(RunnerTouch(target: .point(RunnerPoint(x: 10, y: 20)), duration: 1.5, settle: settle))
+
+    for operation in [tap, press] {
+      for body in [
+        #"{"ok":true,"mode":"private"}"#,
+        #"{"ok":true,"mode":"private","settle":true}"#,
+        #"{"ok":true,"mode":"private","settle":{"changed":true,"stable":true,"waitedMs":-1,"changedArea":null}}"#,
+        #"{"ok":true,"mode":"private","settle":{"changed":true,"waitedMs":10,"changedArea":null}}"#
+      ] {
+        let (status, failure) = try perform(operation, transport: Self.answer(200, body))
+        #expect(status == RunnerExitCode.runnerError.rawValue, "\(operation.commandName) \(body)")
+        #expect(failure?["code"] as? String == RelayErrorCode.runnerBadResponse.rawValue)
+        #expect((failure?["error"] as? String)?.contains("relay start --rebuild") == true)
+        #expect((failure?["error"] as? String)?.contains("already sent the touch") == true)
+      }
+    }
+
+    // Valid answers (changed with area, unchanged, and post-touch capture failures before/after change) succeed.
+    for body in [
+      #"{"ok":true,"mode":"private","settle":{"changed":true,"stable":true,"waitedMs":640,"changedArea":{"x":0,"y":88,"width":402,"height":700}}}"#,
+      #"{"ok":true,"mode":"private","settle":{"changed":false,"stable":true,"waitedMs":520,"changedArea":null}}"#,
+      #"{"ok":true,"mode":"private","settle":{"changed":null,"stable":false,"waitedMs":110,"changedArea":null,"error":"capture failed"}}"#,
+      #"{"ok":true,"mode":"private","settle":{"changed":true,"stable":false,"waitedMs":340,"changedArea":{"x":0,"y":0,"width":100,"height":200},"error":"capture failed"}}"#,
+      #"{"ok":true,"mode":"private","settle":{"changed":true,"stable":false,"waitedMs":340,"changedArea":null,"error":"capture failed"}}"#
+    ] {
+      let sent = Locked<[URLRequest]>([])
+      let (status, failure) = try perform(tap) { request in
+        sent.withLock { $0.append(request) }
+        return RunnerResponse(status: 200, body: Data(body.utf8))
+      }
+      #expect(status == RunnerExitCode.success.rawValue)
+      #expect(failure == nil)
+      #expect(sent.value.first?.timeoutInterval == RunnerControl.baseTimeout + 3 + RunnerStability.captureAllowance)
+    }
+
+    // tvOS unsupported_on_platform stays exit 6.
+    let tvos = try perform(tap, transport: Self.answer(422, #"{"ok":false,"code":"unsupported_on_platform","error":"unavailable on tvOS"}"#))
+    #expect(tvos.status == RunnerExitCode.actionFailed.rawValue)
+    #expect(tvos.failure?["code"] as? String == RunnerErrorCode.unsupportedOnPlatform.rawValue)
+
+    // Scroll + settle on a runner that supports scroll but predates settle is runner_bad_response.
+    let scrollSettle = RunnerOperation.scrolling(
+      .tap(RunnerTouch(target: .element(RunnerElementSelector(identifier: "row")), settle: settle)),
+      RunnerScrolling.Options()
+    )
+    let scrollOld = try perform(scrollSettle, transport: Self.answer(200, #"{"ok":true,"mode":"private","swipes":1,"scrollStop":"found"}"#))
+    #expect(scrollOld.status == RunnerExitCode.runnerError.rawValue)
+    #expect(scrollOld.failure?["code"] as? String == RelayErrorCode.runnerBadResponse.rawValue)
+
+    // Without --settle, the request has no settle key and the timeout is unchanged.
+    let plain = RunnerOperation.tap(RunnerTouch(target: .point(RunnerPoint(x: 10, y: 20))))
+    let sent = Locked<[URLRequest]>([])
+    let (status, _) = try perform(plain) { request in
+      sent.withLock { $0.append(request) }
+      return RunnerResponse(status: 200, body: Data(#"{"ok":true,"mode":"private"}"#.utf8))
+    }
+    #expect(status == RunnerExitCode.success.rawValue)
+    let request = try #require(sent.value.first)
+    #expect(request.timeoutInterval == RunnerControl.baseTimeout)
+    let json = try JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any]
+    #expect(json?["settle"] == nil)
+  }
 }

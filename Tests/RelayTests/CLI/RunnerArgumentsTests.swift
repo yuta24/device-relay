@@ -186,6 +186,36 @@ struct RunnerArgumentsTests {
     #expect(throws: ArgumentError.self) { try Arguments.parse(["press", "1", "2", "--duration", "0"]) }
   }
 
+  @Test func parsesTapAndPressSettle() throws {
+    let defaultSettle = RunnerStability.Options(duration: 0.5, timeout: 3)
+    #expect(try operation(["tap", "--id", "save", "--settle"])
+      == .tap(RunnerTouch(target: .element(RunnerElementSelector(identifier: "save")), settle: defaultSettle)))
+    #expect(try operation(["tap", "10", "20", "--settle", "--settle-for", "0.3"])
+      == .tap(RunnerTouch(target: .point(RunnerPoint(x: 10, y: 20)), settle: RunnerStability.Options(duration: 0.3, timeout: 3))))
+    #expect(try operation(["press", "--id", "row3", "--settle", "--settle-for=0.3", "--duration", "1.5"])
+      == .press(RunnerTouch(target: .element(RunnerElementSelector(identifier: "row3")), duration: 1.5,
+                            settle: RunnerStability.Options(duration: 0.3, timeout: 3))))
+    #expect(try operation(["press", "10", "20", "--settle"])
+      == .press(RunnerTouch(target: .point(RunnerPoint(x: 10, y: 20)), settle: defaultSettle)))
+    let wrong: [([String], String)] = [
+      (["tap", "--id", "save", "--settle-for", "0.3"], "--settle-for requires --settle"),
+      (["press", "10", "20", "--settle-for", "0.3"], "--settle-for requires --settle"),
+      (["tap", "10", "20", "--settle", "--settle-for", "0.09"], "--settle-for requires seconds in 0.1...5"),
+      (["tap", "10", "20", "--settle", "--settle-for", "5.1"], "--settle-for requires seconds in 0.1...5"),
+      (["press", "10", "20", "--settle", "--settle-for", "0"], "--settle-for requires seconds in 0.1...5"),
+      (["tap", "10", "20", "--settle", "--settle-for", "abc"], "--settle-for requires seconds in 0.1...5"),
+      (["tap", "10", "20", "--settle=true"], "--settle does not take a value (got --settle=true)"),
+      (["swipe", "1", "2", "3", "4", "--settle"], "unknown option for swipe: --settle"),
+      (["pinch", "1", "2", "--scale", "2", "--settle"], "unknown option for pinch: --settle")
+    ]
+    for (arguments, message) in wrong {
+      let error = #expect(throws: ArgumentError.self, "\(arguments)") { try Arguments.parse(arguments) }
+      #expect(error?.description == message, "\(arguments)")
+    }
+    #expect(flattened(Arguments.usage(for: "tap")).contains("--settle-for"))
+    #expect(flattened(Arguments.usage(for: "press")).contains("--settle-for"))
+  }
+
   @Test func parsesSwipe() throws {
     #expect(try operation(["swipe", "200", "700", "200", "200", "--duration", "0.5", "--hold", "0", "--mode", "private"])
       == .swipe(from: RunnerPoint(x: 200, y: 700), to: RunnerPoint(x: 200, y: 200), duration: 0.5, hold: 0, mode: "private"))

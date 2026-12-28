@@ -37,6 +37,17 @@ struct RunnerOperationTests {
     #expect(element.path == "/press")
     #expect(try body(element)
       == #"{"bundleId":"com.apple.Preferences","duration":1,"element":{"index":0,"label":"General","type":"button"},"timeout":3}"#)
+
+    let settledTap = RunnerOperation.tap(RunnerTouch(
+      target: .element(RunnerElementSelector(identifier: "save")),
+      settle: RunnerStability.Options(duration: 0.25, timeout: 3)
+    )).request
+    #expect(try body(settledTap) == #"{"element":{"identifier":"save"},"settle":{"for":0.25,"timeout":3}}"#)
+    let settledPress = RunnerOperation.press(RunnerTouch(
+      target: .point(RunnerPoint(x: 10, y: 20)), duration: 1.5,
+      settle: RunnerStability.Options(duration: 0.5, timeout: 3)
+    )).request
+    #expect(try body(settledPress) == #"{"duration":1.5,"settle":{"for":0.5,"timeout":3},"x":10,"y":20}"#)
   }
 
   @Test func buildsAdjustBodies() throws {
@@ -123,6 +134,16 @@ struct RunnerOperationTests {
     #expect(RunnerOperation.tap(RunnerTouch(target: .point(RunnerPoint(x: 0, y: 0)), timeout: 2)).waitTime == 2)
     #expect(RunnerOperation.tap(RunnerTouch(target: .point(RunnerPoint(x: 0, y: 0)), taps: 2, timeout: 2)).waitTime
       == 2 + RunnerRequestValues.tapPeriod)
+    let settle = RunnerStability.Options(duration: 0.5, timeout: 3)
+    #expect(RunnerOperation.tap(RunnerTouch(target: .point(RunnerPoint(x: 0, y: 0)), timeout: 2, settle: settle)).waitTime
+      == 2 + 3 + RunnerStability.captureAllowance)
+    #expect(RunnerOperation.press(RunnerTouch(target: .point(RunnerPoint(x: 0, y: 0)), duration: 4, timeout: 2, settle: settle)).waitTime
+      == 6 + 3 + RunnerStability.captureAllowance)
+    let scrollSettle = RunnerOperation.scrolling(
+      .tap(RunnerTouch(target: .element(RunnerElementSelector(identifier: "row")), settle: settle)),
+      RunnerScrolling.Options(timeout: 20)
+    )
+    #expect(scrollSettle.waitTime == 20 + RunnerScrolling.lastGestureWait + 3 + RunnerStability.captureAllowance)
   }
 
   /// The runner waits up to XCTest's application state timeout, 120 s when it cannot set it back to 60 s.

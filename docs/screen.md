@@ -47,6 +47,8 @@ relay run --step 'tap --id next' --step 'wait --stable --require' --step 'screen
 CLI は表示の取得と最後の画像取得に備えて 180 秒、さらに通信に 30 秒を足して待ちます。
 `/wait` を持たない古いランナー（404）の場合や、応答に有効な `stable`・`waitedMs` がない場合は `runner_bad_response`、終了コード 8 です。`relay start --rebuild` で更新してください。
 
+`relay tap --settle`・`relay press --settle` も同じ静止の判定と縮小画像を使い（既定 0.5 秒、打ち切り 3 秒）、タッチ直前の画像との差分を `settle` に返します。応答の項目と限界は「[画面の変化と静止を待つ（settle）](http-api.md#画面の変化と静止を待つsettle)」を参照してください。
+
 ### ホストアプリでの確認結果
 
 次の表は、静止区間を 0.5 秒にしたときの `waitedMs` です。時間にはランナー内の画像取得を含み、通信と CLI の起動は含みません。`relay run` の行だけは静止区間を 0.2 秒にしています。
