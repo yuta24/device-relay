@@ -27,6 +27,23 @@ struct RunnerClientTests {
     { _ in RunnerResponse(status: status, body: Data(body.utf8)) }
   }
 
+  @Test func dragDistinguishesMissingRoutePlatformAndEnd() throws {
+    let drag = try RunnerOperation.drag(RunnerDrag(json: ["from": ["element": ["identifier": "row"]], "to": ["x": 1, "y": 2]]))
+    let old = try perform(drag, transport: Self.answer(404, #"{"ok":false,"code":"not_found","error":"not found"}"#))
+    #expect(old.status == 8)
+    #expect(old.failure?["code"] as? String == "runner_bad_response")
+    let tv = try perform(drag, transport: Self.answer(422, #"{"ok":false,"code":"unsupported_on_platform","error":"tvOS"}"#))
+    #expect(tv.status == 6)
+    #expect(tv.failure?["code"] as? String == "unsupported_on_platform")
+    let error = RunnerError.elementNotResolved(.init(reason: .notFound, count: 0, candidates: [])).atDragEnd("from")
+    let json = try JSONSerialization.data(withJSONObject: error.json)
+    let missing = try perform(drag, transport: Self.answer(error.status, String(decoding: json, as: UTF8.self)))
+    #expect(missing.status == 6)
+    #expect(missing.failure?["code"] as? String == "element_not_found")
+    #expect(missing.failure?["endpoint"] as? String == "from")
+    #expect(missing.failure?["reason"] as? String == "notFound")
+  }
+
   @Test func aTimeoutIsRunnerTimeoutAfterTheOperationsWait() throws {
     let timeouts = Locked<[TimeInterval]>([])
     let find = RunnerOperation.find(RunnerElementSelector(identifier: "next"), limit: nil, timeout: 5, bundleID: nil)

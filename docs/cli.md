@@ -45,11 +45,24 @@ relay uninstall com.example.tvapp
 
 `button` は `up`、`down`、`left`、`right`、`select`、`menu`、`playPause`、`home` を送ります。`--count <n>`（1–20）で続けて押し、`--duration <秒>`（0.05–10）で押し続けます。Home の応答後に画面遷移を確認するには `relay foreground` を使います。入力欄で `select` を押してキーボードを開くと `relay type` と `relay type --clear` を使えます。
 
-`tap`、`press`、`swipe`、`pinch`、`adjust`、`key`、`orientation`、`hinge`、`find --scroll`、`type --key` は終了コード 6 で `unsupported_on_platform` になります。逆に `focus` と `button --count`・`--duration` は tvOS 用で、iOS では同じく `unsupported_on_platform` です。`find --hittable` は `hit_test_unavailable` です。[HTTP API の対応範囲](http-api.md#tvos-シミュレータ)
+`tap`、`press`、`swipe`、`drag`、`pinch`、`adjust`、`key`、`orientation`、`hinge`、`find --scroll`、`type --key` は終了コード 6 で `unsupported_on_platform` になります。逆に `focus` と `button --count`・`--duration` は tvOS 用で、iOS では同じく `unsupported_on_platform` です。`find --hittable` は `hit_test_unavailable` です。[HTTP API の対応範囲](http-api.md#tvos-シミュレータ)
 
 ### 要素をスクロールして探す
 
 `relay tap --id item42 --scroll down` のように `find`・`tap`・`press`・`adjust` に `--scroll <方向>` を付けられます。`--in <identifier>` で入れ物、`--max-swipes` で回数を指定できます。`--scroll` 付きの `--timeout` は探索全体の上限で、既定 20 秒です。`relay run` の各手順でも使えます。停止条件、失敗時の応答と対応端末は「[見えるまでスクロール](elements.md#見えるまでスクロールscroll)」を参照してください。
+
+### ドラッグ
+
+```sh
+relay drag --from-id card --to-id bin
+relay drag --from 100,200 --to 300,400 --hold 0.05 --duration 0.65 --end-hold 0.5
+relay drag --from-label-match '^Item' --from-index 0 --to 200,300 --timeout 3
+relay run --step 'drag --from-id card --to-id bin' --step 'find --id receipt --require --timeout 3'
+```
+
+両端はそれぞれ `x,y`（画面の左上からの pt）か、セレクタの各オプションに `--from-` / `--to-` を付けて指定します。例は `--from-id`、`--to-label`、`--to-type`、`--from-value-match`、`--to-index`、`--from-onscreen`、`--to-hittable` です。両端を同じ画面で確認してから触ります。要素を含むときは `--bundle-id` と両端共通の `--timeout`（既定 0 秒、最大 10 秒）が使えます。
+
+`--hold`（始点 1.1 秒）、`--duration`（移動 1.2 秒）、`--end-hold`（終点付近で減速する時間 0.5 秒）を調整できます。スクロールでは、長押しで行が持ち上がる前に動き始めるよう `--hold 0.05` を使います。結果の `from`・`to`・`mode` は送信した操作を表します。並び順やドロップの結果は `relay source` や `relay find` で確認します。[HTTP の仕様](http-api.md#ドラッグdrag)
 
 ### ピンチ
 
@@ -123,6 +136,7 @@ relay crashes                                  # 直近 24 時間のクラッシ
 | `wait` | `POST /wait` | `--stable`、`--for <秒>`、`--timeout <秒>`、`--require`、`--bundle-id <id>`（「[画面が落ち着くまで待つ](screen.md#画面が落ち着くまで待つ)」） |
 | `tap` / `press` | `POST /tap` / `/press` | `<x> <y>` かセレクタ（`--onscreen`・`--hittable` も可）、`--mode private\|xcui`、`--timeout`・`--bundle-id`（セレクタのみ）、`--count 2`（tap のみ。ダブルタップ）、`--duration`（press のみ）、`--settle`、`--settle-for <秒>` |
 | `pinch` | `POST /pinch` | `<x> <y>` かセレクタ、必須 `--scale`、`--radius`、`--duration`、`--mode`、要素のみ `--timeout`・`--bundle-id`（[詳細](http-api.md#ピンチpinch)） |
+| `drag` | `POST /drag` | `--from x,y` または `--from-id <id>` など、同様に `--to`、`--hold`、`--duration`、`--end-hold`、`--mode private\|xcui`、要素のみ `--timeout`・`--bundle-id` |
 | `swipe` | `POST /swipe` | `<x1> <y1> <x2> <y2>`、`--duration`、`--hold`、`--mode` |
 | `adjust` | `POST /adjust` | セレクタ（`--onscreen`・`--hittable` も可）、`--position <0-1>`（スライダー）か `--picker-value <値>`（ピッカーのホイール）、`--timeout <s>`、`--bundle-id <id>` |
 | `type` | `POST /type` | `<text>` か `--stdin`、`--key <name>`（複数可、順に送る）、`--clear`、`--bundle-id` |
@@ -163,7 +177,7 @@ relay crashes                                  # 直近 24 時間のクラッシ
 | `button` | `home`・`volumeUp`・`volumeDown`（音量は実機のみ） | `up`・`down`・`left`・`right`・`select`・`menu`・`playPause`・`home`、`--count`・`--duration` |
 | `focus` | – | ○ |
 | `find --has-focus` | ○（iPad のキーボード操作などのフォーカス。iPhone ではふつう一致しない） | ○ |
-| `tap`・`press`・`pinch`・`swipe`・`adjust`・`key`・`orientation` | ○ | – |
+| `tap`・`press`・`pinch`・`swipe`・`drag`・`adjust`・`key`・`orientation` | ○ | – |
 | `hinge` | Duo のシミュレータのみ | – |
 | `find --hittable`、スクロールして探す（`--scroll`） | ○ | – |
 | `launch --console` | シミュレータのみ | シミュレータのみ |
@@ -468,6 +482,7 @@ Apple TV シミュレータ（tvOS 27.2）と Apple TV 4K の実機でも、同�
 | `wait --stable` | `--timeout` と、表示・画像の取得の猶予 180 秒 |
 | `find` / `tap` | `--timeout` の時間（`tap --count 2` はさらに 0.15 秒、`tap --settle` はさらに打ち切り 3 秒と画像取得の猶予 180 秒） |
 | `press` | `--timeout` と `--duration` の時間（`--duration` の既定は 1 秒。`--settle` はさらに打ち切り 3 秒と画像取得の猶予 180 秒） |
+| `drag` | `--timeout` と `--hold`・`--duration`・`--end-hold` の合計（既定 2.8 秒）。`--mode private` を明示した場合を除き、XCUI がアプリの静止を待つ時間としてさらに 120 秒 |
 | `swipe` | `--duration` と `--hold` の時間 |
 | `adjust` | `--timeout` の時間と 140.25 秒（XCUI の前後のアイドル待ち 120 秒と、ランナーが補正をやめて答えるまでの 20.25 秒） |
 | `launch` / `terminate` | 120 秒 |
@@ -693,7 +708,7 @@ screenshot --output about.png --scale 1
 | 種類 | 使える手順 |
 | --- | --- |
 | 観察 | `ping`、`health`、`foreground`、`screenshot`、`source`、`find`、`wait --stable` |
-| 操作 | `tap`、`press`、`pinch`、`swipe`、`type`、`key`、`button`、`focus`、`hinge`、`orientation` |
+| 操作 | `tap`、`press`、`pinch`、`swipe`、`drag`、`type`、`key`、`button`、`focus`、`hinge`、`orientation` |
 | アプリ | `launch`、`open`、`terminate` |
 | 疑似手順 | `sleep <秒>`（0 < 秒 ≤ 60） |
 

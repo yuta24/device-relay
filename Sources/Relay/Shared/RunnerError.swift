@@ -95,6 +95,7 @@ enum RunnerErrorCode: String, CaseIterable {
 
 /// The errors a runner command throws; the runner answers each with `status` and `json`.
 enum RunnerError: Error, CustomStringConvertible {
+  indirect case dragEnd(String, RunnerError)
   case invalidJSON
   case missingField(String)
   case invalidField(String)
@@ -140,8 +141,18 @@ enum RunnerError: Error, CustomStringConvertible {
   /// `/focus` did not get the focus to the element (422); answered with where the focus is.
   case focusUnreachable(RunnerFocus.Unreachable)
 
+  /// Only failures specific to the chosen point or selector identify an end of the drag.
+  func atDragEnd(_ name: String) -> RunnerError {
+    switch self {
+    case .invalidField, .pointOffscreen, .elementNotResolved: return .dragEnd(name, self)
+    default: return self
+    }
+  }
+
   var description: String {
     switch self {
+    case .dragEnd(_, .pointOffscreen(let reason)): return "invalid field: \(reason)" // The reason names the end.
+    case .dragEnd(let name, let failure): return "\(name): \(failure)"
     case .invalidJSON: return "request body must be a JSON object"
     case .missingField(let name): return "missing required field: \(name)"
     case .invalidField(let name), .pointOffscreen(let name), .touchModeRejected(let name): return "invalid field: \(name)"
@@ -164,6 +175,7 @@ enum RunnerError: Error, CustomStringConvertible {
 
   var status: Int {
     switch self {
+    case .dragEnd(_, let failure): return failure.status
     case .invalidJSON, .missingField, .invalidField, .pointOffscreen, .touchModeRejected: return 400
     case .notFound: return 404
     case .methodNotAllowed: return 405
@@ -177,6 +189,7 @@ enum RunnerError: Error, CustomStringConvertible {
 
   var code: RunnerErrorCode {
     switch self {
+    case .dragEnd(_, let failure): return failure.code
     case .invalidJSON, .missingField, .invalidField: return .invalidRequest
     case .pointOffscreen: return .pointOffscreen
     case .touchModeRejected, .touchUnreachable: return .touchModeUnavailable
@@ -208,6 +221,11 @@ enum RunnerError: Error, CustomStringConvertible {
   /// `bundleId`, `element`, `value` (and `position`) for an adjust that missed.
   var json: [String: Any] {
     switch self {
+    case .dragEnd(let name, let failure):
+      var body = failure.json
+      body["endpoint"] = name
+      body["error"] = description
+      return body
     case .elementNotResolved(let failure): return failure.json
     case .focusUnreachable(let failure): return failure.json
     case .coveredByOtherApp(let covered): return covered.json

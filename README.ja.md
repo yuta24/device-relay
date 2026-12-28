@@ -172,6 +172,7 @@ relay find --has-focus
 | `relay source` | 要素ツリーを取得する（`--format compact --filter interactive` で操作できる要素だけ） |
 | `relay find` | セレクタに一致する要素を探す（`--timeout` で待つ、`--require` で必須にする、`--gone` で消えるのを待つ、`--onscreen` / `--hittable` で画面の中 / 押せるものだけ） |
 | `relay tap` / `relay press` / `relay swipe` | 座標か要素セレクタ（`--id`・`--label`・`--type`、正規表現の `--label-match`）でタッチ操作する |
+| `relay drag` | 長押しして運び、止めてから離す。座標と要素を混ぜられる（例 `relay drag --from-id card --to 150,300`）。[使い方](docs/cli.md#ドラッグ) |
 | `relay pinch` | 座標か要素を指定して2本指のピンチを送る（[値と制約](docs/http-api.md#ピンチpinch)） |
 | `relay type` / `relay key` | フォーカスのある要素に文字・特殊キーを入力する（`type --clear` で先に入力欄を空にする） |
 | `relay launch` / `relay terminate` | アプリを起動（前面化）する / 終了する |

@@ -4,7 +4,7 @@ The same commands serve iOS and tvOS: `relay health` tells which (`device.platfo
 
 | Platform | Only there |
 | --- | --- |
-| iOS | `tap`, `press`, `pinch`, `swipe`, `adjust`, `key`, `orientation`, `hinge` (Duo simulator), `find --hittable`, scroll search (`--scroll`), `type --key`; `button` `volumeUp`, `volumeDown` (devices) |
+| iOS | `tap`, `press`, `pinch`, `swipe`, `drag`, `adjust`, `key`, `orientation`, `hinge` (Duo simulator), `find --hittable`, scroll search (`--scroll`), `type --key`; `button` `volumeUp`, `volumeDown` (devices) |
 | tvOS | `focus`; `button` `up`/`down`/`left`/`right`/`select`/`menu`/`playPause` and `--count` / `--duration` |
 | Simulators only | `launch --console`. `record` also takes an iPhone/iPad over USB, but not an Apple TV device |
 
@@ -18,6 +18,7 @@ Everything else works on both, `button home` and `find --has-focus` included (on
 | `tap` | `relay tap (<x> <y> \| <selector>) [--count 2] [--mode private\|xcui] [--timeout <s>] [--bundle-id <id>] [--onscreen \| --hittable] [--settle [--settle-for 0.5]]`. `--timeout` and `--bundle-id` apply to selectors only. `--count 2` double-taps; two `relay tap` commands are not one ([gestures-and-controls](gestures-and-controls.md)). `--settle` compares the screen before and after and waits for it to settle ([waiting-for-the-screen](waiting-for-the-screen.md#settling-after-a-tap-or-press)) |
 | `press` | `relay press (<x> <y> \| <selector>) [--duration 1.0] [--mode private\|xcui] [--timeout <s>] [--bundle-id <id>] [--onscreen \| --hittable] [--settle [--settle-for 0.5]]` |
 | `pinch` | `relay pinch (<x> <y> \| <selector>) --scale <0.1-10> [--radius <pt>] [--duration 0.6] [--mode private\|xcui]` ([pinching](gestures-and-controls.md#pinching)) |
+| `drag` | `relay drag --from-id card --to-id bin [--hold 1.1] [--duration 1.2] [--end-hold 0.5] [--mode private\|xcui]`. Either end can use a prefixed selector or a point (`--from 100,200`). See [dragging](gestures-and-controls.md#dragging) |
 | `swipe` | `relay swipe <x1> <y1> <x2> <y2> [--duration 0.3] [--hold 0.05] [--mode private\|xcui]`. Holds `--hold` seconds at the start, then moves over `--duration` seconds |
 | `adjust` | `relay adjust <selector> (--position <0-1> \| --picker-value <value>) [--timeout <s>] [--bundle-id <id>] [--onscreen \| --hittable]`. Sets a slider (use it, not `swipe`) or a picker wheel (`--type pickerWheel`; the text the wheel shows), and prints the `value` (and `position`) it has after ([gestures-and-controls](gestures-and-controls.md)) |
 | `type` | `relay type [--clear] [<text> \| --stdin] [--key return\|delete\|space]... [--bundle-id <id>]`. `--key` can repeat and is sent in order after the text. It doesn't return until typing finishes, and waits for the response up to 30 seconds + 0.1 seconds per character + 1 second per key. For text starting with `-`, put `--` first: `relay type -- -text`. Tap the text field first. `--clear` empties the field first, and with no text only empties it ([Clearing a field](clear-and-gone.md#clearing-a-field)) |

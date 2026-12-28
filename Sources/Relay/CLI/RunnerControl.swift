@@ -249,6 +249,10 @@ enum RunnerControl {
       return fail(.runnerBadResponse, "the runner rejected \(key) in the element: it predates \(options) "
         + "(relay start --rebuild builds a current one)", exit: .runnerError, to: failureOutput)
     }
+    if case .drag = resolved, response.status == 404 {
+      return fail(.runnerBadResponse, "the runner has no /drag; relay start --rebuild builds a current one",
+                  exit: .runnerError, to: failureOutput)
+    }
     // A runner from before /wait has no such route (404). A current runner's 400 is a real field error.
     if case .pinch = resolved, response.status == 404 {
       return fail(.runnerBadResponse, "the runner has no /pinch; relay start --rebuild builds a current one",

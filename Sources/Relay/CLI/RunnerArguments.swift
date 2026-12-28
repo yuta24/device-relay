@@ -11,6 +11,8 @@ extension Arguments {
     "find": selectorOptions.union(["--limit", "--timeout", "--bundle-id"]),
     "tap": selectorOptions.union(["--count", "--mode", "--timeout", "--bundle-id", "--settle-for"]),
     "press": selectorOptions.union(["--duration", "--mode", "--timeout", "--bundle-id", "--settle-for"]),
+    "drag": dragOptions(selectorOptions.subtracting(["--scroll", "--max-swipes", "--in"]))
+      .union(["--from", "--to", "--duration", "--hold", "--end-hold", "--mode", "--timeout", "--bundle-id"]),
     "swipe": ["--duration", "--hold", "--mode"],
     "pinch": selectorOptions.subtracting(["--scroll", "--max-swipes", "--in"])
       .union(["--scale", "--radius", "--duration", "--mode", "--timeout", "--bundle-id"]),
@@ -31,6 +33,7 @@ extension Arguments {
     "type": ["--stdin", "--clear"],
     "find": selectorFlags.union(["--require", "--gone", "--has-focus"]),
     "focus": ["--onscreen", "--select"],
+    "drag": dragOptions(selectorFlags),
     "tap": selectorFlags.union(["--settle"]),
     "press": selectorFlags.union(["--settle"]),
     "pinch": selectorFlags,
@@ -38,6 +41,10 @@ extension Arguments {
   ]
   /// Selector options without a value: which matches count (`RunnerElementSelector.Visibility`).
   static let selectorFlags: Set<String> = ["--onscreen", "--hittable"]
+
+  private static func dragOptions(_ options: Set<String>) -> Set<String> {
+    Set(["--from-", "--to-"].flatMap { prefix in options.map { prefix + $0.dropFirst(2) } })
+  }
 
   static let buttons = RunnerButton.allCases.map(\.rawValue)
   static let orientations = ["portrait", "portraitUpsideDown", "landscapeLeft", "landscapeRight"]
@@ -93,6 +100,7 @@ extension Arguments {
     }
     parser.stable = givenFlags.contains("--stable")
     parser.gone = givenFlags.contains("--gone")
+    parser.dragFlags = givenFlags
     parser.onscreen = givenFlags.contains("--onscreen")
     parser.hittable = givenFlags.contains("--hittable")
     parser.clear = givenFlags.contains("--clear")
@@ -157,7 +165,8 @@ extension Arguments {
     guard let name, let command = runnerUsages[name] else { return usage }
     let scroll = ["find", "tap", "press", "adjust"].contains(name)
       ? "\n      [--scroll up|down|left|right] [--max-swipes 10] [--in <identifier>]" : ""
-    return "Usage:\n  \(command.synopsis)\(scroll)\n\n\(command.details)\n\n\(runnerCommonUsage)"
+    let common = name == "drag" ? runnerConnectionUsage + runnerOutputUsage : runnerCommonUsage
+    return "Usage:\n  \(command.synopsis)\(scroll)\n\n\(command.details)\n\n\(common)"
   }
 
   /// The help of a command that has no text of its own: its synopsis from `commandSynopses` and its entry
@@ -282,9 +291,10 @@ extension Arguments {
       "truncated":bool}:
       count is every match, elements the first --limit, truncated whether more were left out. index
       counts from 0 in screen order (the tree's order), and works as --index of find, tap, press,
-      pinch, and adjust. onscreen is whether part of the frame is inside the screen (missing when an iPad
-      window cannot be placed). --onscreen and --hittable leave out the others first (see <selector>),
-      so count, index, and --limit count only those kept.
+      pinch, adjust, and drag (--from-index, --to-index). onscreen is whether part of the frame is
+      inside the screen (missing when an iPad window cannot be placed). --onscreen and
+      --hittable leave out the others first (see <selector>), so count, index, and --limit count
+      only those kept.
       No match is exit 0 ("count":0); with --require it is exit 6, the answer (count, elements) coming
       back as {"ok":false,"code":"element_not_found",...} on stdout (also when --index is out of range),
       so find --timeout <s> --require waits for an element and fails if it does not appear.
@@ -350,6 +360,19 @@ extension Arguments {
       A slider takes about 2-4 seconds, a wheel under 1; no correction starts \(Int(RunnerAdjusting.correctionStop)) seconds after
       the adjust did. XCUI waits for the app to be idle before and after (about 60 s each when it never
       is), so relay waits \(Int(RunnerAdjusting.longestAnswer)) s more than other commands for the answer.
+      """
+    ),
+    "drag": (
+      "relay drag (--from <x,y> | --from-id <id>) (--to <x,y> | --to-id <id>) [--hold 1.1]\n      [--duration 1.2] [--end-hold 0.5] [--mode private|xcui] [--timeout <s>] [--bundle-id <id>]",
+      """
+      Hold, move, then pause before lifting. Each end takes x,y or one selector. For example:
+        relay drag --from-label-match '^Item' --from-index 0 --to-id bin
+        relay drag --from 100,200 --to-type button --to-label Done --to-hittable
+      Use --from-id, --from-label, --from-type, --from-value, --from-label-match, --from-value-match,
+      --from-index (zero-based), --from-onscreen or --from-hittable. Replace --from- with --to- for
+      the destination. Both ends must resolve together. With elements, --timeout (0-10 s, default 0)
+      and --bundle-id apply to both ends. Returns mode and from/to points. Check the app for the result.
+      A runner without /drag is runner_bad_response (exit 8; relay start --rebuild).
       """
     ),
     "swipe": (
@@ -709,7 +732,7 @@ extension Arguments {
   ]
 
   static let runnerCommandOrder = [
-    "ping", "health", "foreground", "screenshot", "source", "find", "wait", "tap", "press", "pinch", "swipe", "adjust",
+    "ping", "health", "foreground", "screenshot", "source", "find", "wait", "tap", "press", "pinch", "swipe", "drag", "adjust",
     "type", "key", "button", "focus", "hinge", "orientation", "launch", "open", "terminate", "shutdown"
   ]
 
@@ -717,7 +740,9 @@ extension Arguments {
   /// that `relay stop`, which does more, is what normally stops a runner.
   static let listedRunnerCommands = runnerCommandOrder
 
-  static let runnerCommonUsage = """
+  static let runnerCommonUsage = selectorUsage + runnerConnectionUsage + scrollUsage + runnerOutputUsage
+
+  private static let selectorUsage = """
   <selector>: one or more of --id <identifier> --label <label> --type <type> --value <value>, which
     must all match exactly (the attributes relay source reports), or --label-match <regex> and
     --value-match <regex> (below), plus --index <n> to pick one of several matches (from 0, in the
@@ -736,6 +761,10 @@ extension Arguments {
     testing cannot answer (an iPad window, more than one display), --hittable is exit 6 with code
     hit_test_unavailable. A runner from before --onscreen, --hittable, --label-match, or --value-match
     is runner_bad_response (exit 8; relay start --rebuild).
+
+  """
+
+  private static let runnerConnectionUsage = """
   Runner commands read the runner URL and token from runner.json, never from the command line:
     --runner <path> or --session <name>, else $RELAY_RUNNER or $RELAY_SESSION (both set is an error),
     else ~/.relay/runner.json (where relay start without a session writes it). A session is
@@ -743,8 +772,9 @@ extension Arguments {
     directory is not read: pass it with --runner. A session name is up to 64 letters, digits, '.',
     '_', and '-', starting with a letter or digit.
   relay waits 30 seconds for the answer, plus what the command itself may wait: --timeout (find, tap,
-    press, adjust, wait), 180 s (wait: capture allowance), 3 s + 180 s (tap/press --settle),
-    --duration and --hold (press, swipe), \(Int(RunnerAdjusting.longestAnswer)) s (adjust), 120 s (launch, open,
+    press, drag, adjust, wait), --hold + --duration + --end-hold (drag), 180 s (wait: capture
+    allowance), 3 s + 180 s (tap/press --settle), --duration and --hold (press, swipe),
+    \(Int(RunnerAdjusting.longestAnswer)) s (adjust), 120 s (launch, open,
     terminate: 150 s in all), 0.1 s a character and 1 s a key (type, key), \(Int(RunnerTyping.clearGiveUp)) s more for type
     --clear. Past that it fails with runner_timeout (exit 3), but the runner keeps at the command and
     stays busy (exit 5 for others) until it ends: wait until relay ping shows "busy":false.
@@ -753,7 +783,12 @@ extension Arguments {
     that shape when it fails before the runner answers (code runner_unavailable, runner_timeout,
     runner_info_invalid, app_not_installed, ...). relay: lines on stderr are hints for people.
     Exception: screenshot -o - writes the image to stdout, so a failure's JSON goes to stderr.
+  Drag adds \(Int(RunnerAdjusting.idleWait)) s for idle waits unless --mode private is explicit.
   Pinch waits duration + 0.1 s more with --mode private, or 130 s more for auto/XCUI, plus --timeout.
+
+  """
+
+  private static let scrollUsage = """
   Scroll search (find, tap, press, adjust with a selector):
     --scroll <direction> searches while scrolling within one request (direction is required).
     --in <identifier> selects the scroll container; otherwise the largest visible one is used.
@@ -765,6 +800,10 @@ extension Arguments {
     Requires private touch synthesis. Cannot take --index, --gone, coordinates, or --mode xcui
     (nor --onscreen on tap, press, adjust).
     An older runner without swipes is exit 8; rebuild it with relay start --rebuild.
+
+  """
+
+  private static let runnerOutputUsage = """
   Options may be written --opt value or --opt=value; text after -- is never split.
   Exit status: 0 ok, 1 local failure (runner.json unreadable, screenshot not saved; for relay install
     and uninstall, the app or device), 2 usage error (the command line is wrong: two relay: lines on
@@ -786,6 +825,7 @@ private struct RunnerArgumentValues {
   /// `relay find --gone`.
   var gone = false
   /// `--onscreen` and `--hittable` of a selector.
+  var dragFlags: Set<String> = []
   var onscreen = false
   var hittable = false
   /// `relay type --clear`.
@@ -892,6 +932,23 @@ private struct RunnerArgumentValues {
       case (_?, _?): throw ArgumentError(description: "adjust takes either --position or --picker-value, not both")
       }
       return .adjust(selector, target, timeout: try timeout(), bundleID: try string("--bundle-id"))
+    case "drag":
+      _ = try positional(0, "no arguments")
+      let from = try dragEnd("--from"), to = try dragEnd("--to")
+      var json: [String: Any] = ["from": from, "to": to]
+      json["hold"] = try number("--hold", "non-negative seconds") { $0 >= 0 }
+      json["endHold"] = try number("--end-hold", "non-negative seconds") { $0 >= 0 }
+      json["duration"] = try number("--duration", "seconds greater than zero") { $0 > 0 }
+      json["mode"] = try mode()
+      json["timeout"] = try timeout()
+      json["bundleId"] = try string("--bundle-id")
+      if from["x"] != nil, to["x"] != nil, json["timeout"] != nil || json["bundleId"] != nil {
+        throw ArgumentError(description: "--timeout and --bundle-id need an element end, not two x,y points")
+      }
+      do { return .drag(try RunnerDrag(json: json)) }
+      catch RunnerError.invalidField(let key) where ["hold", "duration", "endHold"].contains(key) {
+        throw ArgumentError(description: "--hold, --duration, and --end-hold are too long together")
+      } catch { throw ArgumentError(description: String(describing: error)) }
     case "swipe":
       let xy = try coordinates(try positional(4, "<x1> <y1> <x2> <y2>"))
       return .swipe(
@@ -1082,6 +1139,31 @@ private struct RunnerArgumentValues {
     default:
       return error.description
     }
+  }
+
+  private func dragEnd(_ option: String) throws -> [String: Any] {
+    let prefix = option + "-"
+    var options: [String: [String]] = [:]
+    for (key, value) in values where key.hasPrefix(prefix) {
+      options["--" + key.dropFirst(prefix.count)] = value
+    }
+    var parser = RunnerArgumentValues(command: command, values: options, positionals: [])
+    parser.onscreen = dragFlags.contains(prefix + "onscreen")
+    parser.hittable = dragFlags.contains(prefix + "hittable")
+    let selector: RunnerElementSelector?
+    do { selector = try parser.selector() }
+    catch let error as ArgumentError {
+      throw ArgumentError(description: error.description.replacingOccurrences(of: "--", with: prefix))
+    }
+    if let text = try string(option) {
+      let parts = text.components(separatedBy: ",")
+      guard selector == nil, parts.count == 2 else { throw ArgumentError(description: "\(option) requires x,y alone") }
+      let xy = try coordinates(parts)
+      guard xy.allSatisfy({ $0 >= 0 }) else { throw ArgumentError(description: "\(option) requires x,y of 0 or more") }
+      return ["x": xy[0], "y": xy[1]]
+    }
+    guard let selector else { throw ArgumentError(description: "drag requires \(option) x,y or \(prefix)id <id>") }
+    return ["element": selector.json]
   }
 
   private func touch(duration: TimeInterval?) throws -> RunnerTouch {

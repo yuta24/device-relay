@@ -350,6 +350,7 @@ xcodebuild の出力に `RELAY_RUNNER_READY port=8100 addresses=en0=…,utun3=�
 | accessibilityIdentifier | 内容 |
 | --- | --- |
 | `relay.gestures.close` | 入力欄の画面に戻る |
+| `relay.drag` | 行の並べ替えと別ビューへのドロップを試す画面を開く。`drag.row.0`〜`drag.row.99` は移動しても同じ行を指す。`drag.bin` は表の外のドロップ先、`drag.result` は直近の結果（スクロールでは指を離した時の位置と減速の有無）、`drag.reset` は並びとスクロール位置を戻すボタン |
 | `relay.pinch` | 独立したピンチ検証画面を開く。`relay.pinch.canvas` は認識器を付けたビュー、`relay.pinch.status` は回数・state・scale・最大同時touch数・観測した指間隔・view内の中心、`relay.pinch.close` はジェスチャー画面へ戻る |
 | `relay.tapTarget` | 1 回のタップと 2 回のタップ（`numberOfTapsRequired` が 1 と 2）の `UITapGestureRecognizer` を付けたビュー。1 回の方は 2 回の方が失敗するのを待つので、ダブルタップと 2 回のタップを見分けられる |
 | `relay.tapCounts` | それぞれが発火した回数（`single: 2, double: 1`） |

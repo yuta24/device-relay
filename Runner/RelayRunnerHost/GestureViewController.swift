@@ -3,6 +3,8 @@ import UIKit
 /// Screen for checking gestures beyond a single tap. `relay.gestures` on the input screen opens it.
 ///
 /// Accessibility identifiers:
+/// - `relay.drag`: opens the drag screen. Move `drag.row.<id>` between rows or onto `drag.bin`.
+///   `drag.result` reports the last action, and `drag.reset` restores the row order and scroll position.
 /// - `relay.gestures.close`: back to the input screen
 /// - `relay.tapTarget`: a view with a single-tap and a double-tap recognizer (`numberOfTapsRequired` 1 and 2;
 ///   the single one waits for the double one to fail), so a double tap is told apart from two taps
@@ -99,7 +101,8 @@ final class GestureViewController: UIViewController, UIPickerViewDataSource, UIP
 
     let stack = UIStackView(arrangedSubviews: [
       row(button("relay.gestures.close", "Close", #selector(close)), button("relay.tapReset", "Reset taps", #selector(resetTaps)),
-          animateButton, button("relay.pinch", "Pinch", #selector(openPinch))),
+          animateButton),
+      row(button("relay.pinch", "Pinch", #selector(openPinch)), button("relay.drag", "Drag", #selector(openDrag))),
       tapTarget,
       tapCountsLabel,
       slider,
@@ -140,6 +143,12 @@ final class GestureViewController: UIViewController, UIPickerViewDataSource, UIP
     row.spacing = 8
     row.distribution = .fillEqually
     return row
+  }
+
+  @objc private func openDrag() {
+    let controller = DragViewController()
+    controller.modalPresentationStyle = .fullScreen
+    present(controller, animated: true)
   }
 
   @objc private func openPinch() {
@@ -228,5 +237,107 @@ final class GestureViewController: UIViewController, UIPickerViewDataSource, UIP
 
   func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
     updatePickerValue()
+  }
+}
+
+/// Native row reordering, a separate drop interaction and scroll momentum, observable through relay find.
+private final class DragViewController: UIViewController, UITableViewDataSource, UITableViewDragDelegate,
+  UITableViewDropDelegate, UIDropInteractionDelegate, UITableViewDelegate {
+  private let table = UITableView()
+  private let result = UILabel()
+  private var rows = Array(0 ..< 100)
+  private var drops = 0
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .systemBackground
+    let close = UIButton(type: .system)
+    close.setTitle("Reset", for: .normal)
+    close.accessibilityIdentifier = "drag.reset"
+    close.addAction(UIAction { [weak self] _ in
+      guard let self else { return }
+      rows.sort()
+      drops = 0
+      table.reloadData()
+      table.setContentOffset(.zero, animated: false)
+      result.text = "Ready"
+    }, for: .touchUpInside)
+    let bin = UIView()
+    bin.backgroundColor = .secondarySystemBackground
+    bin.accessibilityIdentifier = "drag.bin"
+    bin.addInteraction(UIDropInteraction(delegate: self))
+    result.text = "Ready"
+    result.accessibilityIdentifier = "drag.result"
+    result.textAlignment = .center
+    result.frame = bin.bounds
+    result.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    bin.addSubview(result)
+    table.dragInteractionEnabled = true
+    table.dragDelegate = self
+    table.dropDelegate = self
+    table.dataSource = self
+    table.delegate = self
+    table.rowHeight = 52
+    let back = UIButton(type: .system)
+    back.setTitle("Close", for: .normal)
+    back.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .touchUpInside)
+    let actions = UIStackView(arrangedSubviews: [close, back])
+    actions.distribution = .fillEqually
+    let stack = UIStackView(arrangedSubviews: [actions, bin, table])
+    stack.axis = .vertical
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(stack)
+    let safe = view.safeAreaLayoutGuide
+    NSLayoutConstraint.activate([
+      stack.topAnchor.constraint(equalTo: safe.topAnchor), stack.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+      stack.leadingAnchor.constraint(equalTo: safe.leadingAnchor), stack.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+      bin.heightAnchor.constraint(equalToConstant: 64)
+    ])
+  }
+
+  func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { rows.count }
+
+  func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+    let cell = UITableViewCell()
+    let item = rows[indexPath.row]
+    cell.accessibilityIdentifier = "drag.row.\(item)"
+    var content = cell.defaultContentConfiguration()
+    content.text = "Item \(item)"
+    cell.contentConfiguration = content
+    return cell
+  }
+
+  func tableView(_ tableView: UITableView, moveRowAt source: IndexPath, to destination: IndexPath) {
+    rows.insert(rows.remove(at: source.row), at: destination.row)
+    result.text = "Moved \(source.row) to \(destination.row)"
+  }
+
+  func tableView(_ tableView: UITableView, itemsForBeginning session: UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
+    let item = UIDragItem(itemProvider: NSItemProvider(object: String(rows[indexPath.row]) as NSString))
+    item.localObject = rows[indexPath.row]
+    return [item]
+  }
+
+  func tableView(_ tableView: UITableView, dropSessionDidUpdate session: UIDropSession,
+                 withDestinationIndexPath destinationIndexPath: IndexPath?) -> UITableViewDropProposal {
+    UITableViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+  }
+
+  func tableView(_ tableView: UITableView, performDropWith coordinator: UITableViewDropCoordinator) {
+    // UIKit calls moveRowAt for a local single-row move.
+  }
+
+  func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
+    UIDropProposal(operation: .copy)
+  }
+
+  func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
+    guard let item = session.items.first?.localObject as? Int else { return }
+    drops += 1
+    result.text = "Dropped \(item) (\(drops))"
+  }
+
+  func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+    result.text = "Offset \(scrollView.contentOffset.y), decelerate \(decelerate)"
   }
 }

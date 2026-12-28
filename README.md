@@ -172,6 +172,7 @@ A physical device needs the following before `relay start`. For details, see [�
 | `relay source` | Get the element tree (`--format compact --filter interactive` for only the elements you can operate) |
 | `relay find` | Find elements matching a selector (`--timeout` to wait, `--require` to fail if there is none, `--gone` to wait for them to go, `--onscreen` / `--hittable` for only those on the screen / a touch reaches) |
 | `relay tap` / `relay press` / `relay swipe` | Touch by coordinates or by element selector (`--id`, `--label`, `--type`, or a regular expression with `--label-match`) |
+| `relay drag` | Hold, move, pause and lift. Mix elements and points, e.g. `relay drag --from-id card --to 150,300` ([CLI](docs/cli.md#ドラッグ)) |
 | `relay pinch` | Two-finger pinch by coordinates or element selector ([contract](docs/http-api.md#ピンチpinch)) |
 | `relay type` / `relay key` | Send text or special keys to the element with keyboard focus (`type --clear` empties the field first) |
 | `relay launch` / `relay terminate` | Launch an app (or bring it to the foreground) / terminate it |

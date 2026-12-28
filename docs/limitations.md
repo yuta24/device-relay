@@ -9,7 +9,7 @@ device-relay の症状・制約から、説明と対処のある節を引く索�
 
 画面と要素の読み取り、アプリの起動・終了、リモコンの押下（回数と長押しを含む）、要素までのフォーカスの移動、キーボード表示後の文字入力に対応します。Mac 側で動くアプリの追加と削除、標準出力の採取（`launch --console`）、録画、ログ、クラッシュ記録も iOS シミュレータと同じように使えます。Apple TV の実機ではネットワーク越しにランナーを動かせますが、録画と `launch --console` は使えません。[Apple TV の実機](device.md#apple-tv-の実機)
 
-`POST /tap`、`/press`、`/swipe`、`/pinch`、`/adjust`、`/key`、`/orientation`、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` を返します。`/find` のスクロールと `/type` の特殊キーも同じです。`/find` の `hittable: true` は `422 hit_test_unavailable` です。リモコンで移動し、`/source` の `hasFocus` で移動先を確認できます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
+`POST /tap`、`/press`、`/swipe`、`/drag`、`/pinch`、`/adjust`、`/key`、`/orientation`、`GET /hinge`、`POST /hinge` は `422 unsupported_on_platform` を返します。`/find` のスクロールと `/type` の特殊キーも同じです。`/find` の `hittable: true` は `422 hit_test_unavailable` です。リモコンで移動し、`/source` の `hasFocus` で移動先を確認できます。[tvOS のエンドポイント](http-api.md#tvos-シミュレータ)
 
 `/focus` はフレームの位置関係から押す方向を決めるので、フォーカスを受けない要素（ボタンの外の文字）や、遠回りが必要な配置では `focus_unreachable` になります。ツリーにない要素は、`direction` を指定したときだけ、フォーカスのある場所からその方向に探します。[フォーカスの移動](http-api.md#フォーカスの移動focus)
 
@@ -17,6 +17,7 @@ device-relay の症状・制約から、説明と対処のある節を引く索�
 
 | 症状・制約 | どうなるか（1 文） | 読む節 |
 | --- | --- | --- |
+| ドラッグ | 1 本指で画面内の 2 点を結びます。両端の要素は同時に見える必要があり、途中での位置の再取得、端での自動スクロール、経由点、`--scroll` は未対応です。長押し判定や離したあとの慣性はアプリに依存します。スクロール後の表示位置は改めて確認してください。 | [ドラッグ](http-api.md#ドラッグdrag) |
 | ピンチの倍率と端付近 | `scale` は指の間隔の比であり、成功でもアプリの倍率が一致しない・端付近で認識されないことがあります。 | [ピンチ](http-api.md#ピンチpinch) |
 | 要素セレクタ | 完全一致か、label・value の正規表現で要素を選びますが、隠れた要素やスナップショットの待ち時間には制約があります。 | [要素セレクタ](elements.md#要素セレクタ) |
 | 見えている要素・押せる要素だけを選ぶ | `--onscreen` は画面との重なりだけを見て、`--hittable` は iPad のウィンドウ表示や表示が複数ある端末では使えず、別のプロセスの画面に覆われた要素は残ることがあります。 | [画面の中・押せる要素だけに絞る](elements.md#画面の中押せる要素だけに絞るonscreen--hittable) |

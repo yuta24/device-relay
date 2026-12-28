@@ -118,7 +118,8 @@ enum Arguments {
   static let valuelessOptions: Set<String> = [
     "--json", "--simulator", "--rebuild", "--verbose", "--allow-wifi", "--background", "--all", "--stdin",
     "--require", "--quiet", "--check", "--force", "--build", "--remove", "--link", "--global", "--help", "--version",
-    "--restart", "--stable", "--follow", "--gone", "--clear", "--onscreen", "--hittable", "--settle"
+    "--restart", "--stable", "--follow", "--gone", "--clear", "--onscreen", "--hittable", "--settle",
+    "--from-onscreen", "--from-hittable", "--to-onscreen", "--to-hittable"
   ]
 
   /// Rewrites `--opt=value` as `--opt value`, the one form the parsers read, before any of them looks at the
@@ -652,7 +653,8 @@ enum Arguments {
   \(listedRunnerCommands.map { "  " + runnerUsages[$0]!.synopsis }.joined(separator: "\n"))
 
   The same commands serve iOS and tvOS; relay health tells which (device.platform). iOS only: tap,
-  press, pinch, swipe, adjust, key, orientation, hinge, find --hittable and --scroll, and type --key.
+  press, pinch, swipe, drag, adjust, key, orientation, hinge, find --hittable and --scroll,
+  and type --key.
   tvOS only: focus, and button --count and --duration. Sent to the other platform, they are exit 6
   (unsupported_on_platform; find --hittable on tvOS is hit_test_unavailable).
 
